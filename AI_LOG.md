@@ -463,3 +463,22 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 25/25 tests passed** (`3/3` in `AuthPage.test.jsx`).
 - `npm run build --prefix frontend`: succeeded cleanly (`AuthPage-*.js` 9.14 kB / 3.31 kB gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-26 (Part 3) — Search Results Empty-State UX & Map Fallback Fix
+
+### What was planned & built
+1. **Removed hardcoded `Cluj-Napoca → Sibiu` fallback from `RouteMap.jsx` (`frontend/src/components/RouteMap.jsx`):**
+   - Removed the 4-stop hardcoded `Cluj-Napoca → Turda → Alba Iulia → Sibiu` fallback array and returned `null` when `stops` contains fewer than 2 valid stop entries.
+2. **Hidden map sidebar on empty results & enhanced empty-state actions (`frontend/src/pages/SearchResultsPage.jsx`):**
+   - Conditionally rendered `<aside className="map-column">` only when `selectedRide` is present (`rides.length > 0`, auto-selecting the first ride), switching `.main-layout` to a single-column grid when `rides.length === 0`.
+   - Removed the `"România · Coridor Studențesc"` / `"Selectează o cursă pentru a vedea opririle"` fallback title and subtitle (preventing the duplicated `"Hartă topografică România · România · Coridor Studențesc"` header).
+   - Updated the empty-state card (`rides.length === 0`) with actions to expand the search radius (`Extinde la 3 km`, `Extinde la 5 km`), clear active optional filters (`Resetează filtrele`), or publish a ride on `/publish` (`Publică o cursă`).
+3. **Frontend test coverage (`frontend/tests/RideSearchAndDetails.test.jsx`):**
+   - Added a test verifying that when `GET /api/rides` returns `{ rides: [] }`, the map sidebar and hardcoded fallback cities/headers are absent and the empty-state actions (`Extinde la 3 km`, `Extinde la 5 km`, `Resetează filtrele`, and link to `/publish`) are rendered.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 26/26 tests passed** (`5/5` in `RideSearchAndDetails.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`SearchResultsPage-*.js` 13.07 kB / 4.36 kB gzip; `RouteMap-*.js` 3.49 kB / 1.52 kB gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).

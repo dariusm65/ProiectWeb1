@@ -12,12 +12,12 @@ export function RouteMap({
   stops = [],
   onMapClickCoordinate,
 }) {
-  const projectedStops = (stops.length >= 2 ? stops : [
-    { city_name: 'Cluj-Napoca', latitude: 46.77, longitude: 23.6 },
-    { city_name: 'Turda', latitude: 46.57, longitude: 23.78 },
-    { city_name: 'Alba Iulia', latitude: 46.07, longitude: 23.57 },
-    { city_name: 'Sibiu', latitude: 45.79, longitude: 24.15 },
-  ]).map((s, idx, arr) => {
+  const validStops = Array.isArray(stops) ? stops.filter(Boolean) : [];
+  if (validStops.length < 2) {
+    return null;
+  }
+
+  const projectedStops = validStops.map((s, idx, arr) => {
     const ratio = arr.length > 1 ? idx / (arr.length - 1) : 0;
     const x = Math.round(80 + ratio * 290);
     const y = Math.round(58 + ratio * 184 + (idx % 2 === 1 ? -14 : 0));

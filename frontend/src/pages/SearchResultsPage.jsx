@@ -134,20 +134,27 @@ export function SearchResultsPage() {
   };
 
   const selectedRide = rides.find((r) => r.ride_id === selectedRideId) || rides[0] || null;
+  const selectedRideStops =
+    selectedRide && Array.isArray(selectedRide.stops) && selectedRide.stops.length >= 2
+      ? selectedRide.stops
+      : selectedRide
+        ? [selectedRide.pickup_stop, selectedRide.dropoff_stop].filter(Boolean)
+        : [];
   const totalDistKm =
-    selectedRide?.stops?.length > 1
-      ? selectedRide.stops[selectedRide.stops.length - 1].distance_from_origin_km
-      : (selectedRide?.dropoff_stop?.distance_from_origin_km ?? 168);
+    selectedRideStops.length > 1
+      ? selectedRideStops[selectedRideStops.length - 1].distance_from_origin_km
+      : (selectedRide?.dropoff_stop?.distance_from_origin_km ?? 0);
   const segmentDistKm = selectedRide
     ? Math.max(
         1,
         (selectedRide.dropoff_stop?.distance_from_origin_km ?? totalDistKm) -
           (selectedRide.pickup_stop?.distance_from_origin_km ?? 0),
       )
-    : 168;
-  const declaredTripCost = selectedRide?.declared_trip_cost ?? 152;
-  const availableSeats = selectedRide?.available_seats ?? 3;
+    : 0;
+  const declaredTripCost = selectedRide?.declared_trip_cost ?? 0;
+  const availableSeats = selectedRide?.available_seats ?? 1;
   const seatFullPrice = Math.round(declaredTripCost / (availableSeats + 1));
+  const hasActiveFilters = Boolean(date || womenOnly || universityOnly);
 
   return (
     <>
@@ -231,7 +238,7 @@ export function SearchResultsPage() {
         </div>
       </section>
 
-      <div className="main-layout">
+      <div className="main-layout" style={selectedRide ? undefined : { gridTemplateColumns: '1fr' }}>
         <section className="results-column" aria-label="Lista de curse disponibile">
           <div className="results-header">
             <h1 className="results-count">
@@ -262,15 +269,34 @@ export function SearchResultsPage() {
           )}
 
           {!loading && !error && rides.length === 0 && (
-            <div className="card" style={{ textAlign: 'center', alignItems: 'center' }}>
+            <div
+              className="card"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center',
+                gap: 'var(--space-sm)',
+                padding: 'var(--space-xl)',
+              }}
+            >
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--font-size-lg)' }}>
                 Nicio cursă găsită pe acest segment
               </h2>
-              <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', maxWidth: '46ch' }}>
+              <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', maxWidth: '52ch' }}>
                 Nu există șoferi disponibili {date ? `pe ${date}` : 'în perioada următoare'} în raza de {radiusKm} km.
-                Încearcă să extinzi raza de căutare la 3 km sau 5 km pentru a include opririle apropiate.
+                Încearcă să extinzi raza de căutare la 3 km sau 5 km, să resetezi filtrele active sau să publici o cursă
+                pe acest traseu.
               </p>
-              <div style={{ display: 'flex', gap: 'var(--space-sm)', marginTop: '0.5rem' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  gap: 'var(--space-sm)',
+                  marginTop: '0.5rem',
+                }}
+              >
                 <button
                   type="button"
                   className="btn"
@@ -280,11 +306,27 @@ export function SearchResultsPage() {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn"
                   onClick={() => setRadiusKm(5)}
                 >
                   Extinde la 5 km
                 </button>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setDate('');
+                      setWomenOnly(false);
+                      setUniversityOnly(false);
+                    }}
+                  >
+                    Resetează filtrele
+                  </button>
+                )}
+                <Link to="/publish" className="btn btn-primary">
+                  Publică o cursă
+                </Link>
               </div>
             </div>
           )}
@@ -432,60 +474,54 @@ export function SearchResultsPage() {
           })}
         </section>
 
-        <aside className="map-column" aria-label="Hartă traseu și defalcare cost">
-          <RouteMap
-            title={
-              selectedRide
-                ? `${selectedRide.origin_name} → ${selectedRide.destination_name}`
-                : 'România · Coridor Studențesc'
-            }
-            subtitle={
-              selectedRide
-                ? `${totalDistKm} km · Șofer: ${selectedRide.driver?.full_name}`
-                : 'Selectează o cursă pentru a vedea opririle'
-            }
-            radiusKm={radiusKm}
-            stops={selectedRide?.stops || []}
-          />
+        {selectedRide && (
+          <aside className="map-column" aria-label="Hartă traseu și defalcare cost">
+            <RouteMap
+              title={`${selectedRide.origin_name} → ${selectedRide.destination_name}`}
+              subtitle={`${totalDistKm} km · Șofer: ${selectedRide.driver?.full_name}`}
+              radiusKm={radiusKm}
+              stops={selectedRideStops}
+            />
 
-          <section className="fuel-box" aria-labelledby="fuel-heading">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h2
-                id="fuel-heading"
-                style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--font-size-base)', fontWeight: 700 }}
-              >
-                Împărțire transparentă cost
-              </h2>
-              <span className="badge badge-uni">Fără profit</span>
-            </div>
-            <div className="fuel-row">
-              <span>Cost total declarat al cursei</span>
-              <strong>{declaredTripCost} lei</strong>
-            </div>
-            <div className="fuel-row">
-              <span>Împărțire egală (locuri oferite + șofer)</span>
-              <strong>
-                {availableSeats} + 1 = {availableSeats + 1} părți
-              </strong>
-            </div>
-            <div className="fuel-row">
-              <span>Preț loc rută completă (plafon)</span>
-              <strong>{seatFullPrice} lei / loc</strong>
-            </div>
-            <div className="fuel-row">
-              <span>
-                Segment selectat ({segmentDistKm} / {totalDistKm} km)
-              </span>
-              <strong style={{ color: 'var(--color-primary-ink)' }}>
-                {selectedRide ? selectedRide.price_lei ?? selectedRide.segment_price_lei : 38} lei
-              </strong>
-            </div>
-            <div className="fuel-formula">
-              Calcul transparent: <strong>{declaredTripCost} lei / ({availableSeats} + 1)</strong>. Suma tuturor pasagerilor
-              nu depășește niciodată costul declarat de șofer.
-            </div>
-          </section>
-        </aside>
+            <section className="fuel-box" aria-labelledby="fuel-heading">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <h2
+                  id="fuel-heading"
+                  style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--font-size-base)', fontWeight: 700 }}
+                >
+                  Împărțire transparentă cost
+                </h2>
+                <span className="badge badge-uni">Fără profit</span>
+              </div>
+              <div className="fuel-row">
+                <span>Cost total declarat al cursei</span>
+                <strong>{declaredTripCost} lei</strong>
+              </div>
+              <div className="fuel-row">
+                <span>Împărțire egală (locuri oferite + șofer)</span>
+                <strong>
+                  {availableSeats} + 1 = {availableSeats + 1} părți
+                </strong>
+              </div>
+              <div className="fuel-row">
+                <span>Preț loc rută completă (plafon)</span>
+                <strong>{seatFullPrice} lei / loc</strong>
+              </div>
+              <div className="fuel-row">
+                <span>
+                  Segment selectat ({segmentDistKm} / {totalDistKm} km)
+                </span>
+                <strong style={{ color: 'var(--color-primary-ink)' }}>
+                  {selectedRide.price_lei ?? selectedRide.segment_price_lei} lei
+                </strong>
+              </div>
+              <div className="fuel-formula">
+                Calcul transparent: <strong>{declaredTripCost} lei / ({availableSeats} + 1)</strong>. Suma tuturor pasagerilor
+                nu depășește niciodată costul declarat de șofer.
+              </div>
+            </section>
+          </aside>
+        )}
       </div>
     </>
   );

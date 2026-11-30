@@ -315,4 +315,40 @@ describe('SearchResultsPage (DS-004), RideDetailsPage (DS-005) & PublicProfilePa
     const metaDesc = document.querySelector('meta[name="description"]')?.getAttribute('content') || '';
     expect(metaDesc).not.toMatch(internalIdPattern);
   });
+
+  it('hides the map panel and hardcoded Cluj-Napoca → Sibiu fallback when 0 rides are found, showing empty-state actions instead', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ rides: [] }),
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/rides?originLat=44.43&originLng=26.10&destLat=47.16&destLng=27.58&originLabel=Bucure%C8%99ti&destLabel=Ia%C8%99i&date=2026-12-04&radiusKm=1&womenOnly=true']}>
+        <ThemeProvider>
+          <AuthProvider fetchFn={fetchMock}>
+            <Routes>
+              <Route path="/rides" element={<SearchResultsPage />} />
+            </Routes>
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Nicio cursă găsită pe acest segment/i })).toBeInTheDocument();
+    });
+
+    // Empty-state actions are present
+    expect(screen.getByRole('button', { name: /Extinde la 3 km/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Extinde la 5 km/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Resetează filtrele/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Publică o cursă/i })).toHaveAttribute('href', '/publish');
+
+    // No fake fallback map, no "România · Coridor Studențesc", no "Selectează o cursă pentru a vedea opririle"
+    expect(screen.queryByLabelText(/Hartă traseu și defalcare cost/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Coridor Studențesc/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Selectează o cursă pentru a vedea opririle/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Alba Iulia/i)).not.toBeInTheDocument();
+  });
 });
