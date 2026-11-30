@@ -609,3 +609,20 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `25.56 kB` / `4.85 kB` gzip; `index-*.js` `293.98 kB` / `93.12 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 8) — Authenticated `"Profilul meu"` Navbar Link & Slimmer Mobile Header (`Navbar.jsx`, `tokens.css`)
+
+### What was planned & built
+1. **`"Profilul meu"` label & grouped navigation/header-actions (`frontend/src/components/Navbar.jsx`):**
+   - Replaced `{user.full_name}` with `"Profilul meu"` on the `/profile/${user.id}` link when `user` is signed in.
+   - Grouped navigation links inside `.nav-links` and account/theme controls inside `.header-actions` (with `.nav-account-link` on `"Profilul meu"` / `"Autentificare / Cont nou"`) so on mobile (`max-width: 680px`) the brand (`order: 1`) and the primary account link (`order: 2`, `margin-left: auto`) sit on the same top row while `.nav-links` (`order: 3`) and `.header-theme-btn` / `.header-logout-btn` (`order: 4`) wrap compactly below.
+2. **Slimmer mobile header & `6rem` scroll-margin-top (`frontend/src/tokens.css`):**
+   - Tightened `.app-header`, `.nav-container`, `.nav-links`, and `.header-actions` vertical padding and gaps at `max-width: 680px` (32×32px brand icon, hidden subtitle on mobile, compact link/button pills).
+   - Updated `scroll-margin-top` on `.main-layout`, `.results-column`, `.auth-shell`, `section[id]`, `.card`, and `.auth-card` at `max-width: 680px` to `6rem` to match the slimmer mobile header.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `26.25 kB` / `5.01 kB` gzip; `index-*.js` `294.15 kB` / `93.16 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).

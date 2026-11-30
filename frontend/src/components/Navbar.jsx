@@ -128,74 +128,78 @@ export function Navbar() {
         </Link>
 
         <nav className="nav-actions" aria-label="Navigație principală">
-          <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-            Acasă
-          </NavLink>
-          <NavLink to="/rides" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-            Caută cursă
-          </NavLink>
-          <NavLink to="/publish" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-            + Publică cursă
-          </NavLink>
+          <div className="nav-links">
+            <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+              Acasă
+            </NavLink>
+            <NavLink to="/rides" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+              Caută cursă
+            </NavLink>
+            <NavLink to="/publish" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+              + Publică cursă
+            </NavLink>
 
-          {user && (
-            <>
-              <NavLink
-                to="/dashboard"
-                className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-              >
-                Cursele mele
-              </NavLink>
-              <NavLink
-                to="/notifications"
-                className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-                aria-label={
-                  unreadCount > 0
-                    ? `Notificări (${unreadCount} necitite)`
-                    : 'Notificări'
-                }
-              >
-                Notificări
-                {unreadCount > 0 && (
-                  <span className="nav-badge" data-testid="navbar-unread-badge">
-                    {unreadCount}
-                  </span>
-                )}
-              </NavLink>
-              {(user.role === 'moderator' || user.role === 'admin') && (
+            {user && (
+              <>
                 <NavLink
-                  to="/admin"
+                  to="/dashboard"
                   className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
                 >
-                  Moderare
+                  Cursele mele
                 </NavLink>
-              )}
-            </>
-          )}
+                <NavLink
+                  to="/notifications"
+                  className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+                  aria-label={
+                    unreadCount > 0
+                      ? `Notificări (${unreadCount} necitite)`
+                      : 'Notificări'
+                  }
+                >
+                  Notificări
+                  {unreadCount > 0 && (
+                    <span className="nav-badge" data-testid="navbar-unread-badge">
+                      {unreadCount}
+                    </span>
+                  )}
+                </NavLink>
+                {(user.role === 'moderator' || user.role === 'admin') && (
+                  <NavLink
+                    to="/admin"
+                    className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+                  >
+                    Moderare
+                  </NavLink>
+                )}
+              </>
+            )}
+          </div>
 
-          <button
-            type="button"
-            className="btn"
-            onClick={toggleTheme}
-            aria-label="Comută între tema luminoasă și tema întunecată"
-          >
-            {theme === 'dark' ? 'Temă: Întunecat' : 'Temă: Luminos'}
-          </button>
+          <div className="header-actions">
+            <button
+              type="button"
+              className="btn header-theme-btn"
+              onClick={toggleTheme}
+              aria-label="Comută între tema luminoasă și tema întunecată"
+            >
+              {theme === 'dark' ? 'Temă: Întunecat' : 'Temă: Luminos'}
+            </button>
 
-          {user ? (
-            <>
-              <Link to={`/profile/${user.id}`} className="nav-link">
-                {user.full_name}
+            {user ? (
+              <>
+                <Link to={`/profile/${user.id}`} className="nav-link nav-account-link">
+                  Profilul meu
+                </Link>
+                <button type="button" className="btn header-logout-btn" onClick={logout}>
+                  Deconectare
+                </button>
+              </>
+            ) : (
+              <Link to="/login" className="btn btn-primary nav-account-link">
+                Autentificare / Cont nou
               </Link>
-              <button type="button" className="btn" onClick={logout}>
-                Deconectare
-              </button>
-            </>
-          ) : (
-            <Link to="/login" className="btn btn-primary">
-              Autentificare / Cont nou
-            </Link>
-          )}
+            )}
+          </div>
         </nav>
       </div>
     </header>
