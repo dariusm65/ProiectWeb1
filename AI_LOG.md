@@ -655,3 +655,16 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `27.03 kB` / `5.16 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 11) — Prevent Automatic Mobile Browser Input Zoom (`16px` Font Size on Mobile Form Controls in `tokens.css`)
+
+### What was planned & built
+1. **Prevented mobile browser auto-zoom on input focus (`frontend/src/tokens.css`, `@media (max-width: 680px)`):**
+   - Set `font-size: 16px; max-width: 100%; box-sizing: border-box;` on `.input`, `.select`, `input`, `select`, and `textarea` (including `:focus`) at `max-width: 680px` so mobile browsers never auto-zoom when focusing email or form fields.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `27.19 kB` / `5.20 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
