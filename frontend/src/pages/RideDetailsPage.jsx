@@ -443,10 +443,14 @@ export function RideDetailsPage() {
 
           {isDriverOfRide ? (
             <div className="status-banner warning" role="status">
-              <span>Aceasta este cursa publicată de tine. Poți gestiona cererile și opririle din panoul tău.</span>
-              <Link to="/dashboard" className="btn btn-primary">
-                Cursele mele
-              </Link>
+              <span style={{ minWidth: 0, flex: '1 1 220px' }}>
+                Aceasta este cursa publicată de tine. Poți gestiona cererile și opririle din panoul tău.
+              </span>
+              <div className="status-banner-actions">
+                <Link to="/dashboard" className="btn btn-primary">
+                  Cursele mele
+                </Link>
+              </div>
             </div>
           ) : (
             <button
@@ -481,7 +485,7 @@ export function RideDetailsPage() {
 
           {createdBooking && (
             <div className="status-banner success" role="status" aria-live="polite">
-              <div>
+              <div style={{ minWidth: 0, flex: '1 1 220px' }}>
                 <strong>Cerere trimisă!</strong> Rezervarea ta pe segmentul{' '}
                 <strong>
                   {createdBooking.pickup_stop_name || pickupStop?.location_name} →{' '}
@@ -489,9 +493,11 @@ export function RideDetailsPage() {
                 </strong>{' '}
                 (preț blocat <strong>{createdBooking.price_lei} lei</strong>) așteaptă confirmarea șoferului.
               </div>
-              <Link to="/dashboard" className="btn">
-                Vezi rezervările mele
-              </Link>
+              <div className="status-banner-actions">
+                <Link to="/dashboard" className="btn">
+                  Vezi rezervările mele
+                </Link>
+              </div>
             </div>
           )}
         </section>

@@ -797,7 +797,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
 
                   {isPendingReconfirm && (
                     <div className="status-banner warning" role="status">
-                      <div>
+                      <div style={{ minWidth: 0, flex: '1 1 220px' }}>
                         <strong>Modificare traseu sau orar:</strong> Șoferul a modificat opririle cursei. Prețul tău blocat (
                         <strong>{booking.price_lei} lei</strong>) rămâne neschimbat.
                         {booking.reconfirm_deadline && (
@@ -817,7 +817,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                           </div>
                         )}
                       </div>
-                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <div className="status-banner-actions">
                         <button
                           type="button"
                           className="btn btn-primary"
@@ -839,7 +839,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
 
                   {confirmCancelBookingId === booking.id && (
                     <div className="status-banner warning" role="alert">
-                      <div>
+                      <div style={{ minWidth: 0, flex: '1 1 220px' }}>
                         {isLateCancel ? (
                           <span>
                             <strong>Atenție — anulare cu mai puțin de 4 ore înainte de plecare:</strong>{' '}
@@ -857,7 +857,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                           </span>
                         )}
                       </div>
-                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <div className="status-banner-actions">
                         <button
                           type="button"
                           className="btn btn-primary"
@@ -1030,7 +1030,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
 
                     {confirmCancelRideId === ride.id && (
                       <div className="status-banner warning" role="alert">
-                        <div>
+                        <div style={{ minWidth: 0, flex: '1 1 220px' }}>
                           {isSameDayCancelRisk ? (
                             <span>
                               <strong>Atenție — anulare în ziua plecării cu pasageri confirmați:</strong>{' '}
@@ -1049,7 +1049,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                             </span>
                           )}
                         </div>
-                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <div className="status-banner-actions">
                           <button
                             type="button"
                             className="btn btn-primary"

@@ -759,3 +759,20 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm run build --prefix frontend`: succeeded cleanly (`DashboardPage-*.js` `32.30 kB` / `8.42 kB` gzip; `RideDetailsPage-*.js` `13.56 kB` / `4.39 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
 
+---
+
+## Session 2026-11-30 (Part 18) — Responsive Mobile Confirmation & Alert Banners (`.status-banner`, `.status-banner-actions` across `tokens.css`, `DashboardPage.jsx`, `RideChatPage.jsx`, `RideDetailsPage.jsx`)
+
+### What was planned & built
+1. **Responsive `.status-banner` & `.status-banner-actions` rules (`frontend/src/tokens.css`):**
+   - Added `flex-wrap: wrap` on `.status-banner`, `min-width: 0; flex: 1 1 220px;` on `.status-banner > :first-child`, and a dedicated `.status-banner-actions` class (`display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; flex: 0 0 auto;`).
+   - At `@media (max-width: 680px)`, set `.status-banner` to stack vertically (`flex-direction: column; align-items: stretch; gap: 0.65rem`) with full-width text and action buttons (`.status-banner-actions { width: 100%; } .status-banner-actions .btn { flex: 1 1 auto; }`), and tightened `.dashboard-shell` mobile padding (`0.75rem 0.75rem 1.5rem; gap: 0.85rem`).
+2. **Applied responsive text + action container structure to all confirmation and action banners (`DashboardPage.jsx`, `RideChatPage.jsx`, `RideDetailsPage.jsx`):**
+   - Updated the ride cancellation confirmation banner (`"Confirmi anularea cursei..."`), booking cancellation confirmation banner (`"Confirmi anularea rezervării..."`), and route-change reconfirmation banner in `DashboardPage.jsx` (and `RideChatPage.jsx` / `RideDetailsPage.jsx`) with `style={{ minWidth: 0, flex: '1 1 220px' }}` on the text container and `className="status-banner-actions"` on the button row so confirmation messages never squeeze into a narrow column next to action buttons.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`5/5` in `BookingsDashboardChatReviews.test.jsx`, `6/6` in `RideSearchAndDetails.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `29.05 kB` / `5.52 kB` gzip; `DashboardPage-*.js` `32.39 kB` / `8.44 kB` gzip; `RideDetailsPage-*.js` `13.75 kB` / `4.43 kB` gzip; `RideChatPage-*.js` `10.45 kB` / `3.49 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+

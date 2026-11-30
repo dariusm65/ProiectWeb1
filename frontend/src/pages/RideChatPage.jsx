@@ -301,7 +301,7 @@ export function RideChatPage() {
 
         {myBookingOnRide?.status === 'pending_reconfirmation' && (
           <div className="status-banner warning" role="status">
-            <div>
+            <div style={{ minWidth: 0, flex: '1 1 220px' }}>
               <strong>Reconfirmare necesară:</strong> Șoferul a actualizat opririle traseului. Prețul tău blocat (
               <strong>{myBookingOnRide.price_lei} lei</strong>) nu s-a schimbat.
               {myBookingOnRide.reconfirm_deadline && (
@@ -321,7 +321,7 @@ export function RideChatPage() {
                 </div>
               )}
             </div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="status-banner-actions">
               <button
                 type="button"
                 className="btn btn-primary"
