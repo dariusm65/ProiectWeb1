@@ -527,3 +527,35 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`RouteMap-*.js` `153.85 kB` / `45.18 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 3) — Documentation, Provided REST API Contract (`C-003`), and `SUBMISSION.md`
+
+### What was planned & built
+1. **Updated `README.md`:**
+   - Added an **Architecture** section with a Mermaid diagram depicting the React 19 + Vite + Leaflet SPA, Express REST API (Helmet CSP, Gzip, Zod, JWT + live-DB RBAC, pure domain modules, transactional services, OpenAPI 3.0), MySQL 8 database (15 normalized tables, raw SQL migrations, idempotent seed, `SELECT FOR UPDATE`), and external OpenStreetMap services (rate-limited Nominatim geocoding + `tile.openstreetmap.org`).
+   - Updated the live deployment section to Railway (`https://proiectweb1-production.up.railway.app/` and `/api/docs`) alongside local `.env.example` and `docker compose up --build` instructions.
+   - Added a **What is done / What is not done** section transparently documenting implemented features and known project trade-offs (`D-004` domain-allowlist university badge without SMTP/ID verification, `D-011` in-app-only notifications, `D-009` single-hit remote Nominatim cache-miss fallback, and `D-010` fixed `available_seats`/`declared_trip_cost` after ride publication).
+2. **Added provided contract `C-003` (`docs/agents/CONTRACTS.md`):**
+   - Recorded `C-003 · StudRide REST API v1 and OpenAPI 3.0 specification` (`status: approved`, `Confirmed: 2026-11-30`) covering all StudRide REST endpoints and linking to `backend/src/openapi.js`, `/api/openapi.json`, and `/api/docs`.
+3. **Created `SUBMISSION.md`:**
+   - Created `SUBMISSION.md` in the repository root for Darius-David Mitaichie (`# SUBMISSION · P18 · Darius-David Mitaichie`) with the live Railway URL, GitHub repository, test account notes, local run & test commands, survey variables, the 5-item **Self-check Definition of Done** table with verified file/line/test references (`PARTIAL` on item 1 pending tomorrow's 5 real colleague accounts and live booking; `OK` on items 2–5), **Ce nu am terminat și de ce**, and **Cum verifici twist-ul în 2 minute**.
+
+### Verification
+- Verified all test file line numbers referenced in `SUBMISSION.md` against `backend/tests/domain.test.js`, `backend/tests/bookings.test.js`, `backend/tests/recurrence.test.js`, `backend/tests/rides.test.js`, `backend/tests/database.test.js`, `backend/tests/communityModeration.test.js`, and `SURVEY.md`.
+- `python3 docs/agents/tools/ledger-lint.py --fix` and `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 4) — Mobile `input[type="date"]` Alignment & Overflow Fix (`tokens.css`)
+
+### What was planned & built
+1. **Constrained `.search-grid` items, `.field` containers, and `input[type="date"]` / `input[type="time"]` on mobile (`frontend/src/tokens.css`):**
+   - Added `min-width: 0; max-width: 100%;` on `.field` and `.search-grid > *` so `1fr` CSS Grid columns never overflow horizontally on narrow mobile viewports (`<= 680px`).
+   - Added `max-width: 100%; min-width: 0; box-sizing: border-box;` on `.input, .select` and explicit rules for `input[type="date"].input` / `input[type="time"].input` (plus `::-webkit-date-and-time-value` and `::-webkit-datetime-edit`) so mobile WebKit/Blink date inputs stay flush inside their parent card.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `24.68 kB` / `4.69 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).

@@ -9,12 +9,28 @@
 <!-- graffino-agentic:end -->
 
 ## Index
+- C-003 · StudRide REST API v1 and OpenAPI 3.0 specification · provided
 - C-002 · Moderation report reason enum, pending deduplication, and single-query enriched admin reports · provided
 - C-001 · OpenStreetMap Nominatim usage policy and rate limiting · external
 
 ---
 
 ## Provided
+
+### C-003 · StudRide REST API v1 and OpenAPI 3.0 specification
+- **Status:** approved
+- **Confirmed:** 2026-11-30
+- **Interface:**
+  - Machine-readable OpenAPI 3.0.3 specification served at `GET /api/openapi.json` and interactive Swagger UI at `GET /api/docs` (defined in `backend/src/openapi.js`); health probe at `GET /api/health` (`200 { status: 'ok', db: 'up' }` / `503`).
+  - **Auth (`backend/src/routes/auth.js`):** `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` (Bearer JWT, `D-004` university domain allowlist disclosure, `D-018` private gender).
+  - **Geocoding (`backend/src/routes/geocoding.js`):** `GET /api/geocoding/search?q=...` and `GET /api/geocoding/reverse?lat=...&lng=...` backed by `geocoding_cache` and `known_places` (`D-009`, `C-001`).
+  - **Rides & Stop Edits (`backend/src/routes/rides.js`):** `GET /api/rides` (spatial segment search with `1..5 km` radius per `D-017` and on-demand recurring ride materialisation per `D-006`), `POST /api/rides`, `GET /api/rides/me`, `GET /api/rides/:rideId`, `PATCH|PUT /api/rides/:rideId/stops` (`D-007` selective `pending_reconfirmation` transition), `POST /api/rides/:rideId/cancel` (`D-016`), `POST /api/rides/:rideId/complete` (`D-008`), `GET /api/rides/:rideId/bookings`, `POST /api/rides/:rideId/bookings` (`D-010` locked `price_lei`, `D-019` 1 seat), `GET|POST /api/rides/:rideId/messages` (`D-011` participant-only chat), and `POST /api/rides/:rideId/reviews` (`D-008` post-arrival mutual ratings).
+  - **Recurring Rides (`backend/src/routes/recurringRides.js`):** `POST /api/recurring-rides`, `GET /api/recurring-rides/me`, `POST /api/recurring-rides/:ruleId/exceptions` (`D-006`, `D-020`).
+  - **Bookings (`backend/src/routes/bookings.js`):** `GET /api/bookings/me`, `POST /api/bookings/:bookingId/accept` (`SELECT FOR UPDATE` + `D-003` selective competing auto-rejection), `POST /api/bookings/:bookingId/reject`, `POST /api/bookings/:bookingId/reconfirm` (`D-007`), `POST /api/bookings/:bookingId/cancel` (`D-016` `< 4h` late penalty & fee).
+  - **Notifications, Users & Moderation (`backend/src/routes/notifications.js`, `users.js`, `reports.js`, `admin.js`):** `GET /api/notifications`, `PATCH /api/notifications/:notificationId/read`, `POST /api/notifications/read-all`, `GET /api/users/:userId`, `GET /api/users/:userId/reviews`, `POST /api/reports` (`C-002`), and `/api/admin/*` (`GET|PATCH /api/admin/reports`, `GET /api/admin/users`, `POST /api/admin/users/:userId/suspend|unsuspend`, `PATCH /api/admin/users/:userId/role`, `POST /api/admin/rides/:rideId/cancel`, `GET /api/admin/stats`).
+- **Consumers:** `frontend/src/api/client.js`, all React SPA pages under `frontend/src/pages/`, and Swagger UI (`/api/docs`).
+- **Evidence:** `backend/src/openapi.js`, `backend/src/app.js`, `D-002`.
+- **Source:** user · confidence high
 
 ### C-002 · Moderation report reason enum, pending deduplication, and single-query enriched admin reports
 - **Status:** approved
