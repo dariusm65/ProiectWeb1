@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { matchUniversityDomain, UNIVERSITY_BADGE_LABEL_RO } from '../domain/universityDomains.js';
@@ -17,6 +17,16 @@ export function AuthPage() {
     description:
       'Creează un cont StudRide sau autentifică-te. Domeniile universitare din România primesc badge-ul Validat pe domeniu (nu identitate verificată).',
   });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      } catch {
+        // ignore unimplemented window.scrollTo in headless/jsdom test runners
+      }
+    }
+  }, []);
 
   const navigate = useNavigate();
   const { login, register, authError } = useAuth();

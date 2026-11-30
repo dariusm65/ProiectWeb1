@@ -576,3 +576,20 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`6/6` in `RideSearchAndDetails.test.jsx`).
 - `npm run build --prefix frontend`: succeeded cleanly (`SearchResultsPage-*.js` `13.47 kB` / `4.55 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 6) — Mobile Framing Refinement on `/rides` and `/login` (`tokens.css`, `SearchResultsPage.jsx`, `AuthPage.jsx`)
+
+### What was planned & built
+1. **Mobile results & empty-state framing on `/rides` (`frontend/src/tokens.css`, `frontend/src/pages/SearchResultsPage.jsx`):**
+   - Added `scroll-margin-top: 1.25rem` on `.results-column` so scrolling into view never clips the top of `.results-header` or `Nicio cursă găsită pe acest segment`.
+   - Extracted `.empty-results-card` and `.empty-results-actions` classes in `tokens.css` (`width: auto; flex: 0 1 auto;` with compact mobile button sizing at `max-width: 680px`) so the empty-state action buttons wrap cleanly on mobile instead of stretching into full-width stacked blocks.
+2. **Mobile-first form ordering & scroll-to-top on `/login` (`frontend/src/tokens.css`, `frontend/src/pages/AuthPage.jsx`):**
+   - Placed `.auth-card` first on mobile (`order: -1` at `max-width: 680px` with tightened `.auth-shell` padding) so visitors sent to `/login` see the registration/login tabs and form immediately at the top, with `.auth-aside` rendered right below.
+   - Added a guarded `window.scrollTo({ top: 0, left: 0, behavior: 'auto' })` `useEffect` on `AuthPage` mount.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `25.39 kB` / `4.81 kB` gzip; `SearchResultsPage-*.js` `13.28 kB` / `4.50 kB` gzip; `AuthPage-*.js` `9.28 kB` / `3.38 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).

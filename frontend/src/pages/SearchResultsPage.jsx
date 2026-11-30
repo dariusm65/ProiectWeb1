@@ -290,17 +290,7 @@ export function SearchResultsPage() {
           )}
 
           {!loading && !error && rides.length === 0 && (
-            <div
-              className="card"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                textAlign: 'center',
-                gap: 'var(--space-sm)',
-                padding: 'var(--space-xl)',
-              }}
-            >
+            <div className="card empty-results-card">
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--font-size-lg)' }}>
                 Nicio cursă găsită pe acest segment
               </h2>
@@ -309,15 +299,7 @@ export function SearchResultsPage() {
                 Încearcă să extinzi raza de căutare la 3 km sau 5 km, să resetezi filtrele active sau să publici o cursă
                 pe acest traseu.
               </p>
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'center',
-                  gap: 'var(--space-sm)',
-                  marginTop: '0.5rem',
-                }}
-              >
+              <div className="empty-results-actions">
                 <button
                   type="button"
                   className="btn"

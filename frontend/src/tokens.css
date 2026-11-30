@@ -840,6 +840,30 @@ input[type="time"].input::-webkit-datetime-edit {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
+  scroll-margin-top: 1.25rem;
+}
+
+.empty-results-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-sm);
+  padding: var(--space-xl);
+}
+
+.empty-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: 0.5rem;
+}
+
+.empty-results-actions .btn {
+  width: auto;
+  flex: 0 1 auto;
 }
 
 .results-header {
@@ -1410,5 +1434,27 @@ input[type="time"].input::-webkit-datetime-edit {
     border-left: none;
     border-top: 2px dashed var(--color-border);
     flex-direction: row;
+  }
+  .results-column {
+    scroll-margin-top: 1.25rem;
+  }
+  .empty-results-card {
+    padding: var(--space-lg) var(--space-md);
+  }
+  .empty-results-actions {
+    gap: 0.45rem;
+  }
+  .empty-results-actions .btn {
+    padding: 0.45rem 0.85rem;
+    font-size: var(--font-size-xs);
+    min-height: 40px;
+  }
+  .auth-shell {
+    padding: var(--space-md) var(--space-md) var(--space-xl);
+    gap: var(--space-lg);
+  }
+  .auth-card {
+    order: -1;
+    padding: var(--space-md);
   }
 }
