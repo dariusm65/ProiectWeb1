@@ -482,3 +482,28 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 26/26 tests passed** (`5/5` in `RideSearchAndDetails.test.jsx`).
 - `npm run build --prefix frontend`: succeeded cleanly (`SearchResultsPage-*.js` 13.07 kB / 4.36 kB gzip; `RouteMap-*.js` 3.49 kB / 1.52 kB gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 — Interactive Leaflet + OpenStreetMap RouteMap (`RouteMap.jsx`)
+
+### What was planned & built
+1. **Replaced static diagonal SVG with real interactive Leaflet + OpenStreetMap map (`frontend/src/components/RouteMap.jsx`):**
+   - Imported `L` from `'leaflet'` and `'leaflet/dist/leaflet.css'`.
+   - Validated that `stops` has at least 2 stops with finite numeric `Number(s.latitude)` and `Number(s.longitude)` (returning `null` otherwise).
+   - Mounted an interactive Leaflet map inside a `320px` container ref using OpenStreetMap tiles (`https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png`, already permitted by `D-021` Helmet CSP) and SVG vector rendering (`preferCanvas: false` so both browsers and Vitest/jsdom work cleanly).
+   - On every update of `stops` or `radiusKm`, cleared the `L.layerGroup` and rendered:
+     - Dashed `L.circle` search radius rings (`Number(radiusKm) * 1000` meters, `D-017`) around origin and destination stops,
+     - `L.polyline` connecting the ordered stops' real `[latitude, longitude]` coordinates,
+     - `L.circleMarker` nodes (distinct double-ring terminal markers vs intermediate markers, avoiding broken Vite default PNG marker icons) with tooltips (`city_name`) and popups (`location_name`),
+     - Automatic `map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 })` with safe headless fallback (`map.setView`).
+   - Bound `map.on('click')` to `onMapClickCoordinate` returning 5-decimal geographic `{ lat, lng }` coordinates (`D-009`), moved the route `title`/`subtitle` summary into a clean footer bar below the map container so it never overlaps Leaflet's OSM attribution, and called `map.remove()` on unmount.
+2. **Verified all `RouteMap` callers (`SearchResultsPage.jsx`, `RideDetailsPage.jsx`, `PublishRidePage.jsx`):**
+   - Verified every stop passed into `RouteMap` across all 3 pages includes numeric `latitude` and `longitude`.
+3. **Unit test coverage (`frontend/tests/RideSearchAndDetails.test.jsx`):**
+   - Added a unit test verifying `RouteMap` returns `null` when fewer than 2 valid stops or non-numeric coordinates are supplied, and mounts a real `.leaflet-container` with `.leaflet-pane` layers when valid coordinates are provided.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`6/6` in `RideSearchAndDetails.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly; because secondary route pages are lazy-loaded via `React.lazy`, Leaflet (`RouteMap-*.js` `153.09 kB` / `44.90 kB` gzip and `RouteMap-*.css` `15.61 kB` / `6.46 kB` gzip) is code-split into its own on-demand chunk and never loaded on `/`.
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).

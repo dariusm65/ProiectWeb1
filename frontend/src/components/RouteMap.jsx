@@ -1,9 +1,17 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+const PRIMARY_COLOR = '#143D2B';
+const PRIMARY_RING_COLOR = '#34A86B';
+const INTERMEDIATE_COLOR = '#5E7368';
+const SURFACE_COLOR = '#FCF9F4';
 
 /**
- * Topographic route map & stop visualizer (DS-004, DS-005, DS-006).
- * Renders an accessible SVG route map with ordered stops, terminal double-rings,
- * intermediate nodes, radius rings (D-017), and optional click-to-reverse-geocode trigger (D-009).
+ * Interactive Leaflet + OpenStreetMap route map & stop visualizer (DS-004, DS-005, DS-006).
+ * Renders real geographic stop coordinates, route polyline, search radius circles (D-017),
+ * circle markers with tooltips/popups (avoiding Vite broken default PNG icon imports),
+ * automatic fitBounds framing, and optional click-to-reverse-geocode trigger (D-009).
  */
 export function RouteMap({
   title = 'Traseu selectat',
@@ -12,148 +20,218 @@ export function RouteMap({
   stops = [],
   onMapClickCoordinate,
 }) {
-  const validStops = Array.isArray(stops) ? stops.filter(Boolean) : [];
-  if (validStops.length < 2) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const layerGroupRef = useRef(null);
+  const clickCallbackRef = useRef(onMapClickCoordinate);
+
+  useEffect(() => {
+    clickCallbackRef.current = onMapClickCoordinate;
+  }, [onMapClickCoordinate]);
+
+  const validStops = useMemo(() => {
+    if (!Array.isArray(stops)) return [];
+    return stops
+      .filter(Boolean)
+      .map((s) => ({
+        ...s,
+        latitude: Number(s.latitude),
+        longitude: Number(s.longitude),
+      }))
+      .filter((s) => Number.isFinite(s.latitude) && Number.isFinite(s.longitude));
+  }, [stops]);
+
+  const hasEnoughStops = validStops.length >= 2;
+
+  // Initialize and clean up Leaflet map instance
+  useEffect(() => {
+    if (!hasEnoughStops || !containerRef.current) {
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+        layerGroupRef.current = null;
+      }
+      return undefined;
+    }
+
+    if (!mapRef.current) {
+      const map = L.map(containerRef.current, {
+        center: [validStops[0].latitude, validStops[0].longitude],
+        zoom: 7,
+        zoomControl: true,
+        preferCanvas: false,
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19,
+      }).addTo(map);
+
+      const group = L.layerGroup().addTo(map);
+
+      map.on('click', (e) => {
+        if (typeof clickCallbackRef.current === 'function' && e?.latlng) {
+          clickCallbackRef.current({
+            lat: Number(e.latlng.lat.toFixed(5)),
+            lng: Number(e.latlng.lng.toFixed(5)),
+          });
+        }
+      });
+
+      mapRef.current = map;
+      layerGroupRef.current = group;
+    }
+
+    return () => {
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+        layerGroupRef.current = null;
+      }
+    };
+  }, [hasEnoughStops]);
+
+  // Draw polyline, radius circles (D-017), and stop markers, then fitBounds on stops/radius updates
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = layerGroupRef.current;
+    if (!map || !group || !hasEnoughStops) return;
+
+    group.clearLayers();
+
+    const latLngs = validStops.map((s) => [s.latitude, s.longitude]);
+    const radiusMeters = Math.max(0.2, Number(radiusKm) || 1) * 1000;
+
+    // 1. Search radius rings around origin & destination stops (D-017)
+    const first = validStops[0];
+    const last = validStops[validStops.length - 1];
+    L.circle([first.latitude, first.longitude], {
+      radius: radiusMeters,
+      color: PRIMARY_COLOR,
+      weight: 1.5,
+      dashArray: '4 4',
+      fillColor: PRIMARY_RING_COLOR,
+      fillOpacity: 0.14,
+      interactive: false,
+    }).addTo(group);
+
+    L.circle([last.latitude, last.longitude], {
+      radius: radiusMeters,
+      color: PRIMARY_COLOR,
+      weight: 1.5,
+      dashArray: '4 4',
+      fillColor: PRIMARY_RING_COLOR,
+      fillOpacity: 0.14,
+      interactive: false,
+    }).addTo(group);
+
+    // 2. Route polyline connecting ordered stops
+    L.polyline(latLngs, {
+      color: PRIMARY_COLOR,
+      weight: 4,
+      opacity: 0.92,
+      lineJoin: 'round',
+    }).addTo(group);
+
+    // 3. Stop circle markers with permanent/hover tooltips and location popups
+    validStops.forEach((s, idx) => {
+      const isTerminal = idx === 0 || idx === validStops.length - 1;
+      const cityLabel = String(s.city_name || `Oprire #${idx + 1}`);
+      const locationLabel = s.location_name ? `${cityLabel} · ${s.location_name}` : cityLabel;
+
+      if (isTerminal) {
+        // Outer halo ring for origin/destination
+        L.circleMarker([s.latitude, s.longitude], {
+          radius: 11,
+          color: PRIMARY_RING_COLOR,
+          weight: 0,
+          fillColor: PRIMARY_RING_COLOR,
+          fillOpacity: 0.32,
+          interactive: false,
+        }).addTo(group);
+      }
+
+      const marker = L.circleMarker([s.latitude, s.longitude], {
+        radius: isTerminal ? 6.5 : 5,
+        color: SURFACE_COLOR,
+        weight: 2,
+        fillColor: isTerminal ? PRIMARY_COLOR : INTERMEDIATE_COLOR,
+        fillOpacity: 1,
+      });
+
+      marker.bindTooltip(cityLabel, {
+        permanent: isTerminal,
+        direction: 'top',
+        offset: [0, -6],
+      });
+      marker.bindPopup(locationLabel);
+      marker.addTo(group);
+    });
+
+    // 4. Frame the active route geography
+    try {
+      const bounds = L.latLngBounds(latLngs);
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, {
+          padding: [36, 36],
+          maxZoom: 13,
+          animate: false,
+        });
+      }
+    } catch {
+      // Safe fallback in headless/jsdom environments where container dimensions are 0
+      map.setView(latLngs[0], 8, { animate: false });
+    }
+  }, [validStops, radiusKm, hasEnoughStops]);
+
+  if (!hasEnoughStops) {
     return null;
   }
-
-  const projectedStops = validStops.map((s, idx, arr) => {
-    const ratio = arr.length > 1 ? idx / (arr.length - 1) : 0;
-    const x = Math.round(80 + ratio * 290);
-    const y = Math.round(58 + ratio * 184 + (idx % 2 === 1 ? -14 : 0));
-    return {
-      ...s,
-      x,
-      y,
-      isTerminal: idx === 0 || idx === arr.length - 1,
-    };
-  });
-
-  const pathD = projectedStops
-    .map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x} ${pt.y}`)
-    .join(' ');
-  const first = projectedStops[0];
-  const last = projectedStops[projectedStops.length - 1];
-  const radiusPx = Number(radiusKm) >= 5 ? 44 : Number(radiusKm) >= 3 ? 32 : 22;
-
-  const handleSvgClick = (e) => {
-    if (!onMapClickCoordinate) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
-    const relY = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
-    const lat = Number((47.2 - relY * 2.8).toFixed(4));
-    const lng = Number((21.2 + relX * 5.2).toFixed(4));
-    onMapClickCoordinate({ lat, lng });
-  };
 
   return (
     <div className="map-card">
       <div className="map-header">
-        <span>Hartă topografică România · {title}</span>
+        <span>Hartă OpenStreetMap · {title}</span>
         <span className="tabular" style={{ color: 'var(--color-primary-ink)' }}>
           Rază: {radiusKm} km
         </span>
       </div>
 
-      <div style={{ position: 'relative', height: '300px', background: 'var(--color-bg)' }}>
-        <svg
-          viewBox="0 0 460 300"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          role="img"
-          aria-label={`Hartă topografică a rutei ${title}`}
-          style={{ width: '100%', height: '100%', display: 'block', cursor: onMapClickCoordinate ? 'crosshair' : 'default' }}
-          onClick={handleSvgClick}
-        >
-          <rect width="460" height="300" fill="var(--color-bg)" />
-          <path d="M-20 70 Q 110 35 230 95 T 480 65" stroke="var(--color-border)" strokeWidth="1.2" />
-          <path d="M-20 140 Q 130 95 250 155 T 480 130" stroke="var(--color-border)" strokeWidth="1.2" />
-          <path d="M-20 215 Q 140 175 260 230 T 480 205" stroke="var(--color-border)" strokeWidth="1.2" />
+      <div
+        ref={containerRef}
+        data-testid="leaflet-route-map"
+        role="region"
+        aria-label={`Hartă interactivă a rutei ${title}`}
+        style={{
+          position: 'relative',
+          height: '320px',
+          width: '100%',
+          background: 'var(--color-bg)',
+          cursor: onMapClickCoordinate ? 'crosshair' : 'grab',
+          zIndex: 1,
+        }}
+      />
 
-          <path
-            d={pathD}
-            stroke="var(--color-primary)"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d={pathD}
-            stroke="var(--color-route-dash)"
-            strokeWidth="1.8"
-            strokeDasharray="5 5"
-            strokeLinecap="round"
-          />
-
-          <circle
-            cx={first.x}
-            cy={first.y}
-            r={radiusPx}
-            fill="var(--color-primary-soft)"
-            stroke="var(--color-node-terminal)"
-            strokeWidth="1.5"
-            strokeDasharray="3 3"
-          />
-          <circle
-            cx={last.x}
-            cy={last.y}
-            r={radiusPx}
-            fill="var(--color-primary-soft)"
-            stroke="var(--color-node-terminal)"
-            strokeWidth="1.5"
-            strokeDasharray="3 3"
-          />
-
-          {projectedStops.map((pt, idx) => (
-            <g key={`${pt.city_name}-${idx}`} transform={`translate(${pt.x}, ${pt.y})`}>
-              {pt.isTerminal ? (
-                <>
-                  <circle r="10.5" fill="var(--color-node-terminal-ring)" />
-                  <circle r="5.5" fill="var(--color-node-terminal)" stroke="var(--color-surface)" strokeWidth="2" />
-                </>
-              ) : (
-                <circle r="4.5" fill="var(--color-node-intermediate)" stroke="var(--color-surface)" strokeWidth="2" />
-              )}
-              <text
-                x="12"
-                y="4"
-                fill="var(--color-text)"
-                fontFamily="var(--font-sans)"
-                fontSize="11"
-                fontWeight={pt.isTerminal ? '700' : '600'}
-              >
-                {pt.city_name}
-              </text>
-            </g>
-          ))}
-        </svg>
-
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '0.75rem',
-            left: '0.75rem',
-            right: '0.75rem',
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-md)',
-            padding: '0.55rem 0.75rem',
-            boxShadow: 'var(--shadow-md)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-sm)',
-            fontSize: 'var(--font-size-xs)',
-          }}
-        >
-          <div>
-            <strong>{title}</strong>
-            {subtitle && <div style={{ color: 'var(--color-text-muted)' }}>{subtitle}</div>}
-          </div>
-          <span className="badge badge-uni" title="Rezultat servit din cache-ul local de geocodare">
-            Hartă pregătită
-          </span>
+      <div
+        style={{
+          background: 'var(--color-surface)',
+          borderTop: '1px solid var(--color-border)',
+          padding: '0.6rem var(--space-md)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 'var(--space-sm)',
+          fontSize: 'var(--font-size-xs)',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <strong>{title}</strong>
+          {subtitle && <div style={{ color: 'var(--color-text-muted)' }}>{subtitle}</div>}
         </div>
+        <span className="badge badge-uni" title="Traseu afișat pe harta OpenStreetMap">
+          {validStops.length} opriri pe hartă
+        </span>
       </div>
     </div>
   );

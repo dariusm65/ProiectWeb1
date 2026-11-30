@@ -8,6 +8,7 @@ import { ThemeProvider } from '../src/context/ThemeContext.jsx';
 import { SearchResultsPage } from '../src/pages/SearchResultsPage.jsx';
 import { RideDetailsPage } from '../src/pages/RideDetailsPage.jsx';
 import { PublicProfilePage } from '../src/pages/PublicProfilePage.jsx';
+import { RouteMap } from '../src/components/RouteMap.jsx';
 
 const SAMPLE_SEARCH_RIDE = {
   ride_id: 42,
@@ -350,5 +351,59 @@ describe('SearchResultsPage (DS-004), RideDetailsPage (DS-005) & PublicProfilePa
     expect(screen.queryByText(/Coridor Studențesc/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Selectează o cursă pentru a vedea opririle/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Alba Iulia/i)).not.toBeInTheDocument();
+  });
+
+  it('RouteMap mounts an interactive Leaflet OpenStreetMap container with real stop coordinates and returns null when fewer than 2 valid stops are passed', () => {
+    const { container: emptyContainer } = render(
+      <RouteMap
+        title="Traseu incomplet"
+        stops={[{ city_name: 'Sibiu', latitude: 45.79, longitude: 24.15 }]}
+      />,
+    );
+    expect(emptyContainer.firstChild).toBeNull();
+
+    const { container: invalidCoordsContainer } = render(
+      <RouteMap
+        title="Coordonate invalide"
+        stops={[
+          { city_name: 'Sibiu', latitude: 'invalid', longitude: 24.15 },
+          { city_name: 'Ocna Sibiului', latitude: 45.88, longitude: 'NaN' },
+        ]}
+      />,
+    );
+    expect(invalidCoordsContainer.firstChild).toBeNull();
+
+    const { container, unmount } = render(
+      <RouteMap
+        title="Sibiu → Ocna Sibiului"
+        subtitle="16 km · 2 opriri"
+        radiusKm={3}
+        stops={[
+          {
+            id: 1,
+            city_name: 'Sibiu',
+            location_name: 'Gara Sibiu',
+            latitude: '45.7983',
+            longitude: '24.1456',
+          },
+          {
+            id: 2,
+            city_name: 'Ocna Sibiului',
+            location_name: 'Salina Ocna Sibiului',
+            latitude: 45.8794,
+            longitude: 24.0575,
+          },
+        ]}
+      />,
+    );
+
+    const mapRegion = screen.getByTestId('leaflet-route-map');
+    expect(mapRegion).toBeInTheDocument();
+    expect(mapRegion.classList.contains('leaflet-container')).toBe(true);
+    expect(screen.getByText(/Hartă OpenStreetMap · Sibiu → Ocna Sibiului/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 opriri pe hartă/i)).toBeInTheDocument();
+    expect(container.querySelector('.leaflet-pane')).not.toBeNull();
+
+    unmount();
   });
 });
