@@ -397,7 +397,7 @@ export function PublishRidePage() {
               </h2>
 
               {mode === 'single' ? (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-sm)' }}>
+                <div className="publish-schedule-single">
                   <div className="field">
                     <label htmlFor="pub-date">Data plecării</label>
                     <input
@@ -421,7 +421,7 @@ export function PublishRidePage() {
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--space-sm)' }}>
+                  <div className="publish-schedule-recurring">
                     <div className="field">
                       <label htmlFor="rec-time">Ora plecării (ora României)</label>
                       <input
@@ -482,19 +482,7 @@ export function PublishRidePage() {
               </div>
 
               {stops.map((stop, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1.2fr 110px 130px auto',
-                    gap: 'var(--space-xs)',
-                    alignItems: 'end',
-                    padding: '0.6rem',
-                    background: 'var(--color-bg)',
-                    border: '1px solid var(--color-border-subtle)',
-                    borderRadius: 'var(--radius-md)',
-                  }}
-                >
+                <div key={idx} className="publish-stop-row">
                   <div className="field">
                     <label htmlFor={`stop-city-${idx}`}>
                       {idx === 0 ? 'Origine' : idx === stops.length - 1 ? 'Destinație' : `Oprire #${idx + 1}`}
@@ -542,7 +530,7 @@ export function PublishRidePage() {
                       onChange={(e) => updateStopField(idx, 'offset_minutes', Number(e.target.value))}
                     />
                   </div>
-                  <div>
+                  <div className="publish-stop-remove">
                     {stops.length > 2 && idx > 0 && idx < stops.length - 1 && (
                       <button
                         type="button"
@@ -563,7 +551,7 @@ export function PublishRidePage() {
                 3. Locuri pasageri, consum combustibil &amp; preferințe
               </h2>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 'var(--space-sm)', alignItems: 'end' }}>
+              <div className="publish-cost-grid">
                 <div className="field">
                   <label htmlFor="pub-seats">Locuri disponibile (fără șofer)</label>
                   <input

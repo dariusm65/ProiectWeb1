@@ -684,3 +684,18 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `27.38 kB` / `5.24 kB` gzip; `SearchResultsPage-*.js` `13.54 kB` / `4.57 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 13) — Responsive Mobile Dynamic Stops Builder on `/publish` (`PublishRidePage.jsx`, `tokens.css`)
+
+### What was planned & built
+1. **Responsive `.publish-stop-row` and form grids (`frontend/src/pages/PublishRidePage.jsx`, `frontend/src/tokens.css`):**
+   - Replaced the fixed 5-column inline grid (`1fr 1.2fr 110px 130px auto`) on stop rows in `PublishRidePage.jsx` with `.publish-stop-row` (and `.publish-schedule-single`, `.publish-schedule-recurring`, `.publish-cost-grid`).
+   - Added `min-width: 0; max-width: 100%;` on `.publish-stop-row > *` and `white-space: normal; line-height: 1.25;` on `.publish-stop-row .field label` so stop labels never overlap.
+   - At `@media (max-width: 680px)`, switched `.publish-stop-row` to a clean 2-column grid (`grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.75rem`) where the city (`Origine`/`Oprire`/`Destinație`) and `Punct de întâlnire` fields span full width (`grid-column: 1 / -1`), `Distanță (km)` and `+ Minute de la start` sit side-by-side at comfortable 50% width, and `.publish-stop-remove` aligns cleanly at the bottom right (or hides when `:empty`). Also made `.publish-schedule-single`, `.publish-schedule-recurring` (`1fr`), and `.publish-cost-grid` (`1fr 1fr`) responsive on mobile.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`3/3` in `PublishRidePage.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `28.62 kB` / `5.44 kB` gzip; `PublishRidePage-*.js` `16.98 kB` / `5.04 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
