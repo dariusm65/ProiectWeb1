@@ -626,3 +626,18 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `26.25 kB` / `5.01 kB` gzip; `index-*.js` `294.15 kB` / `93.16 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 9) — Mobile Vertical Scale, Compact Empty-State Card & `overflow-x: clip` (`tokens.css`)
+
+### What was planned & built
+1. **Tightened mobile vertical spacing & empty-state card density (`frontend/src/tokens.css`, `max-width: 680px`):**
+   - Reduced `.main-layout` padding to `0.65rem 0.75rem 1.25rem` (`gap: 0.75rem`), `.search-section` padding to `0.65rem 0.75rem`, `.results-column` gap to `0.65rem`, and `.results-count` font-size to `1.15rem`.
+   - Compacted `.card` and `.empty-results-card` padding to `0.85rem` (`gap: 0.35rem`), scaled `.empty-results-card h2` to `1.05rem` and `.empty-results-card p` to `0.8125rem`, and tightened `.empty-results-actions .btn` (`padding: 0.35rem 0.7rem; min-height: 36px; gap: 0.35rem`) so the empty-state card fits comfortably within the mobile viewport height.
+   - Added `overflow-x: clip` on `html, body, #root` and `.main-layout` at `max-width: 680px` to prevent horizontal overflow while preserving sticky header positioning.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `26.58 kB` / `5.11 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
