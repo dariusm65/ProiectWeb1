@@ -118,6 +118,34 @@ export function PublishRidePage() {
     );
   };
 
+  const handleStopNumericInputChange = (index, field, rawValue) => {
+    if (index === 0) return;
+    const raw = String(rawValue ?? '');
+    if (raw.trim() === '') {
+      updateStopField(index, field, '');
+      return;
+    }
+    const stripped = raw.replace(/^0+(?=\d)/, '');
+    const parsed = Number(stripped);
+    updateStopField(index, field, Number.isFinite(parsed) && parsed >= 0 ? stripped : 0);
+  };
+
+  const handleStopNumericInputBlur = (index, field) => {
+    if (index === 0) return;
+    setStops((prev) =>
+      prev.map((s, i) => {
+        if (i !== index) return s;
+        const raw = s[field];
+        const parsed = Number(raw);
+        const normalized =
+          raw !== '' && raw !== null && raw !== undefined && Number.isFinite(parsed)
+            ? Math.max(0, parsed)
+            : 0;
+        return { ...s, [field]: normalized };
+      }),
+    );
+  };
+
   const addIntermediateStop = () => {
     setStops((prev) => {
       if (prev.length >= 20) return prev;
@@ -514,8 +542,11 @@ export function PublishRidePage() {
                       type="number"
                       min="0"
                       disabled={idx === 0}
-                      value={idx === 0 ? 0 : stop.distance_from_origin_km}
-                      onChange={(e) => updateStopField(idx, 'distance_from_origin_km', Number(e.target.value))}
+                      value={idx === 0 ? 0 : (stop.distance_from_origin_km ?? '')}
+                      onChange={(e) =>
+                        handleStopNumericInputChange(idx, 'distance_from_origin_km', e.target.value)
+                      }
+                      onBlur={() => handleStopNumericInputBlur(idx, 'distance_from_origin_km')}
                     />
                   </div>
                   <div className="field">
@@ -526,8 +557,11 @@ export function PublishRidePage() {
                       type="number"
                       min="0"
                       disabled={idx === 0}
-                      value={idx === 0 ? 0 : stop.offset_minutes}
-                      onChange={(e) => updateStopField(idx, 'offset_minutes', Number(e.target.value))}
+                      value={idx === 0 ? 0 : (stop.offset_minutes ?? '')}
+                      onChange={(e) =>
+                        handleStopNumericInputChange(idx, 'offset_minutes', e.target.value)
+                      }
+                      onBlur={() => handleStopNumericInputBlur(idx, 'offset_minutes')}
                     />
                   </div>
                   <div className="publish-stop-remove">
@@ -692,17 +726,24 @@ export function PublishRidePage() {
 
           {stops.slice(0, -1).map((s, idx) => {
             const next = stops[idx + 1];
-            const segPrice = calculateSegmentPrice({
-              declaredTripCost,
-              availableSeats: Number(availableSeats),
-              pickupDistKm: Number(s.distance_from_origin_km),
-              dropoffDistKm: Number(next.distance_from_origin_km),
-              totalDistKm: Math.max(1, totalDistKm),
-            });
+            const pickupKm = Math.max(0, Number(s.distance_from_origin_km) || 0);
+            const dropoffKm = Math.max(pickupKm, Number(next.distance_from_origin_km) || 0);
+            let segPrice = 0;
+            try {
+              segPrice = calculateSegmentPrice({
+                declaredTripCost,
+                availableSeats: Number(availableSeats),
+                pickupDistKm: pickupKm,
+                dropoffDistKm: Math.min(dropoffKm, Math.max(1, totalDistKm)),
+                totalDistKm: Math.max(1, totalDistKm),
+              });
+            } catch {
+              segPrice = 0;
+            }
             return (
               <div key={idx} className="fuel-row">
                 <span>
-                  {s.city_name} → {next.city_name} ({Number(next.distance_from_origin_km) - Number(s.distance_from_origin_km)} km)
+                  {s.city_name} → {next.city_name} ({Math.max(0, (Number(next.distance_from_origin_km) || 0) - (Number(s.distance_from_origin_km) || 0))} km)
                 </span>
                 <strong>{segPrice} lei</strong>
               </div>

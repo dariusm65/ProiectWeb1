@@ -712,3 +712,18 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`3/3` in `PublishRidePage.test.jsx`).
 - `npm run build --prefix frontend`: succeeded cleanly (`PublishRidePage-*.js` `16.97 kB` / `5.03 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 15) — Editable Stop Distance & Offset Inputs Without Forced Leading Zeros (`PublishRidePage.jsx`)
+
+### What was planned & built
+1. **Allowed temporary empty text & stripped leading zeros in stop distance/offset inputs (`frontend/src/pages/PublishRidePage.jsx`):**
+   - Kept `idx === 0` (`Origine`) locked at `0` (`disabled={idx === 0}`).
+   - Added `handleStopNumericInputChange` and `handleStopNumericInputBlur` for stops `idx > 0` (`distance_from_origin_km` and `offset_minutes`): while typing, empty input (`""`) is preserved so the user can erase and retype values without `Number("")` immediately forcing `0` mid-keystroke, and leading zeros before digits (e.g. `032` -> `32`) are stripped automatically.
+   - On `onBlur` (and during form validation/submission and live cost preview), empty or non-finite values normalize cleanly to `Math.max(0, Number(raw) || 0)`.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`3/3` in `PublishRidePage.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`PublishRidePage-*.js` `17.48 kB` / `5.22 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
