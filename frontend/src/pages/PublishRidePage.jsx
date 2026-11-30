@@ -474,7 +474,7 @@ export function PublishRidePage() {
             <section aria-labelledby="stops-builder-heading" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <h2 id="stops-builder-heading" style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--font-size-lg)' }}>
-                  2. Constructor dinamic de opriri ({stops.length} opriri)
+                  2. Opririle traseului ({stops.length} opriri)
                 </h2>
                 <button type="button" className="btn" onClick={addIntermediateStop}>
                   + Adaugă oprire intermediară

@@ -699,3 +699,16 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`3/3` in `PublishRidePage.test.jsx`).
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `28.62 kB` / `5.44 kB` gzip; `PublishRidePage-*.js` `16.98 kB` / `5.04 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 14) — Renamed Stops Builder Heading to `"2. Opririle traseului"` (`PublishRidePage.jsx`)
+
+### What was planned & built
+1. **Updated stops section heading (`frontend/src/pages/PublishRidePage.jsx`):**
+   - Renamed the `#stops-builder-heading` text from `"2. Constructor dinamic de opriri ({stops.length} opriri)"` to `"2. Opririle traseului ({stops.length} opriri)"`, preserving the stop counter and `"+ Adaugă oprire intermediară"` button.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`3/3` in `PublishRidePage.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`PublishRidePage-*.js` `16.97 kB` / `5.03 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
