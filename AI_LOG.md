@@ -727,3 +727,18 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`3/3` in `PublishRidePage.test.jsx`).
 - `npm run build --prefix frontend`: succeeded cleanly (`PublishRidePage-*.js` `17.48 kB` / `5.22 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 16) — Editable Scalar Numeric Inputs (`availableSeats`, `consumptionL100`, `fuelPriceLei`, `declaredTripCost`) Without Forced Leading Zeros (`PublishRidePage.jsx`)
+
+### What was planned & built
+1. **Applied draft numeric input editing & leading-zero stripping to all remaining numeric fields (`frontend/src/pages/PublishRidePage.jsx`):**
+   - Added `handleScalarNumericChange` and `handleScalarNumericBlur` for `#pub-seats` (`availableSeats`), `#pub-cons` (`consumptionL100`), `#pub-fuel-price` (`fuelPriceLei`), and `#pub-cost` (`declaredTripCost`).
+   - While typing (`onChange`), empty string `""` is preserved so the user can backspace and retype cleanly without `Number("")` forcing `0` mid-keystroke, and leading zeros before digits (`raw.replace(/^0+(?=\d)/, '')`, e.g. `04` -> `4`, `07.5` -> `7.5`, while keeping `0.5` intact) are stripped automatically.
+   - On `onBlur` (and via `safeAvailableSeats`, `safeDeclaredTripCost`, `safeConsumptionL100`, `safeFuelPriceLei` during live cost preview, fuel calculator, and form submission), empty or non-finite values normalize to valid bounded numbers (`1..8` integer for seats, `>= 0` for fuel consumption, fuel price, and declared cost).
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`3/3` in `PublishRidePage.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`PublishRidePage-*.js` `18.02 kB` / `5.42 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).

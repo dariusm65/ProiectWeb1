@@ -86,14 +86,42 @@ export function PublishRidePage() {
 
   const canPublishWomenOnly = user?.gender === 'female';
   const totalDistKm = stops.length > 0 ? Number(stops[stops.length - 1].distance_from_origin_km) || 0 : 0;
+  const safeAvailableSeats = Math.min(8, Math.max(1, Math.round(Number(availableSeats) || 1)));
+  const safeDeclaredTripCost = Math.max(0, Number(declaredTripCost) || 0);
+  const safeConsumptionL100 = Math.max(0, Number(consumptionL100) || 0);
+  const safeFuelPriceLei = Math.max(0, Number(fuelPriceLei) || 0);
 
   const seatFullCapLei = calculateSegmentPrice({
-    declaredTripCost,
-    availableSeats: Number(availableSeats),
+    declaredTripCost: safeDeclaredTripCost,
+    availableSeats: safeAvailableSeats,
     pickupDistKm: 0,
     dropoffDistKm: Math.max(1, totalDistKm),
     totalDistKm: Math.max(1, totalDistKm),
   });
+
+  const handleScalarNumericChange = (setter, rawValue) => {
+    const raw = String(rawValue ?? '');
+    if (raw.trim() === '') {
+      setter('');
+      return;
+    }
+    const stripped = raw.replace(/^0+(?=\d)/, '');
+    const parsed = Number(stripped);
+    setter(Number.isFinite(parsed) && parsed >= 0 ? stripped : 0);
+  };
+
+  const handleScalarNumericBlur = (setter, currentValue, { min = 0, max = Infinity, integer = false } = {}) => {
+    const parsed = Number(currentValue);
+    let normalized =
+      currentValue !== '' && currentValue !== null && currentValue !== undefined && Number.isFinite(parsed)
+        ? parsed
+        : min;
+    if (integer) {
+      normalized = Math.round(normalized);
+    }
+    normalized = Math.min(max, Math.max(min, normalized));
+    setter(normalized);
+  };
 
   const updateStopField = (index, field, value) => {
     setStops((prev) =>
@@ -233,7 +261,7 @@ export function PublishRidePage() {
   };
 
   const applyEstimatedFuelCost = () => {
-    const estimated = Math.round(((totalDistKm * Number(consumptionL100)) / 100) * Number(fuelPriceLei));
+    const estimated = Math.round(((totalDistKm * safeConsumptionL100) / 100) * safeFuelPriceLei);
     if (Number.isFinite(estimated) && estimated > 0) {
       setDeclaredTripCost(estimated);
     }
@@ -275,8 +303,8 @@ export function PublishRidePage() {
     }
 
     const commonOptions = {
-      available_seats: Number(availableSeats),
-      declared_trip_cost: Number(declaredTripCost),
+      available_seats: safeAvailableSeats,
+      declared_trip_cost: safeDeclaredTripCost,
       luggage_allowed: Boolean(luggageAllowed),
       pets_allowed: Boolean(petsAllowed),
       smoking_allowed: Boolean(smokingAllowed),
@@ -594,8 +622,15 @@ export function PublishRidePage() {
                     min="1"
                     max="8"
                     className="input"
-                    value={availableSeats}
-                    onChange={(e) => setAvailableSeats(Number(e.target.value))}
+                    value={availableSeats ?? ''}
+                    onChange={(e) => handleScalarNumericChange(setAvailableSeats, e.target.value)}
+                    onBlur={() =>
+                      handleScalarNumericBlur(setAvailableSeats, availableSeats, {
+                        min: 1,
+                        max: 8,
+                        integer: true,
+                      })
+                    }
                   />
                 </div>
                 <div className="field">
@@ -604,10 +639,13 @@ export function PublishRidePage() {
                     id="pub-cons"
                     type="number"
                     step="0.1"
-                    min="1"
+                    min="0"
                     className="input"
-                    value={consumptionL100}
-                    onChange={(e) => setConsumptionL100(Number(e.target.value))}
+                    value={consumptionL100 ?? ''}
+                    onChange={(e) => handleScalarNumericChange(setConsumptionL100, e.target.value)}
+                    onBlur={() =>
+                      handleScalarNumericBlur(setConsumptionL100, consumptionL100, { min: 0 })
+                    }
                   />
                 </div>
                 <div className="field">
@@ -616,10 +654,13 @@ export function PublishRidePage() {
                     id="pub-fuel-price"
                     type="number"
                     step="0.1"
-                    min="1"
+                    min="0"
                     className="input"
-                    value={fuelPriceLei}
-                    onChange={(e) => setFuelPriceLei(Number(e.target.value))}
+                    value={fuelPriceLei ?? ''}
+                    onChange={(e) => handleScalarNumericChange(setFuelPriceLei, e.target.value)}
+                    onBlur={() =>
+                      handleScalarNumericBlur(setFuelPriceLei, fuelPriceLei, { min: 0 })
+                    }
                   />
                 </div>
                 <div className="field">
@@ -630,15 +671,21 @@ export function PublishRidePage() {
                     min="0"
                     step="1"
                     className="input"
-                    value={declaredTripCost}
-                    onChange={(e) => setDeclaredTripCost(Number(e.target.value))}
+                    value={declaredTripCost ?? ''}
+                    onChange={(e) => handleScalarNumericChange(setDeclaredTripCost, e.target.value)}
+                    onBlur={() =>
+                      handleScalarNumericBlur(setDeclaredTripCost, declaredTripCost, {
+                        min: 0,
+                        integer: true,
+                      })
+                    }
                   />
                 </div>
               </div>
 
               <div>
                 <button type="button" className="chip-btn" onClick={applyEstimatedFuelCost}>
-                  Calculează automat costul din consum ({totalDistKm} km × {consumptionL100} L/100km × {fuelPriceLei} lei/L)
+                  Calculează automat costul din consum ({totalDistKm} km × {safeConsumptionL100} L/100km × {safeFuelPriceLei} lei/L)
                 </button>
               </div>
 
@@ -709,12 +756,12 @@ export function PublishRidePage() {
 
           <div className="fuel-row">
             <span>Cost declarat cursă</span>
-            <strong>{declaredTripCost} lei</strong>
+            <strong>{safeDeclaredTripCost} lei</strong>
           </div>
           <div className="fuel-row">
             <span>Părți egale (locuri + șofer)</span>
             <strong>
-              {availableSeats} + 1 = {Number(availableSeats) + 1} părți
+              {safeAvailableSeats} + 1 = {safeAvailableSeats + 1} părți
             </strong>
           </div>
           <div className="fuel-row">
@@ -731,8 +778,8 @@ export function PublishRidePage() {
             let segPrice = 0;
             try {
               segPrice = calculateSegmentPrice({
-                declaredTripCost,
-                availableSeats: Number(availableSeats),
+                declaredTripCost: safeDeclaredTripCost,
+                availableSeats: safeAvailableSeats,
                 pickupDistKm: pickupKm,
                 dropoffDistKm: Math.min(dropoffKm, Math.max(1, totalDistKm)),
                 totalDistKm: Math.max(1, totalDistKm),
@@ -752,7 +799,7 @@ export function PublishRidePage() {
 
           <div className="fuel-formula">
             Regula de împărțire echitabilă: Sub-segmentele se rotunjesc la leu întreg și însumează exact <strong>{seatFullCapLei} lei</strong>.
-            Încasările totale nu depășesc niciodată costul declarat ({declaredTripCost} lei).
+            Încasările totale nu depășesc niciodată costul declarat ({safeDeclaredTripCost} lei).
           </div>
         </section>
 
