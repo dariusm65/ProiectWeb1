@@ -407,4 +407,79 @@ describe('SearchResultsPage (DS-004), RideDetailsPage (DS-005) & PublicProfilePa
 
     unmount();
   });
+
+  it('preserves pickupStopId and dropoffStopId query params from SearchResultsPage into RideDetailsPage segment selector', async () => {
+    const subSegmentRide = {
+      ...SAMPLE_SEARCH_RIDE,
+      pickup_stop: SAMPLE_SEARCH_RIDE.stops[1], // id: 102 (Turda)
+      dropoff_stop: SAMPLE_SEARCH_RIDE.stops[2], // id: 104 (Sibiu)
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ rides: [subSegmentRide] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ride: {
+            id: 42,
+            driver_id: 9,
+            origin_name: 'Cluj-Napoca',
+            destination_name: 'Sibiu',
+            departure_time: '2026-12-04T14:30:00.000Z',
+            estimated_arrival_time: '2026-12-04T17:15:00.000Z',
+            available_seats: 3,
+            declared_trip_cost: 152,
+            luggage_allowed: true,
+            pets_allowed: false,
+            smoking_allowed: false,
+            women_only: true,
+            status: 'active',
+          },
+          stops: SAMPLE_SEARCH_RIDE.stops,
+          segments: [
+            { from_stop_id: 101, to_stop_id: 102, distance_km: 32, occupied_seats: 0, free_seats: 3, price_lei: 7 },
+            { from_stop_id: 102, to_stop_id: 104, distance_km: 136, occupied_seats: 1, free_seats: 2, price_lei: 31 },
+          ],
+          driver: SAMPLE_SEARCH_RIDE.driver,
+          passengers: [],
+        }),
+      });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/rides?originLat=46.57&originLng=23.78&destLat=45.79&destLng=24.15&radiusKm=1']}>
+        <ThemeProvider>
+          <AuthProvider fetchFn={fetchMock}>
+            <Routes>
+              <Route path="/rides" element={<SearchResultsPage />} />
+              <Route path="/rides/:rideId" element={<RideDetailsPage />} />
+            </Routes>
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Ioana P.')).toBeInTheDocument();
+    });
+
+    const detailsLink = screen.getByRole('link', { name: /Detalii & Rezervă/i });
+    expect(detailsLink).toHaveAttribute(
+      'href',
+      '/rides/42?pickupStopId=102&dropoffStopId=104',
+    );
+
+    await user.click(detailsLink);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Oprire de urcare/i)).toHaveValue('102');
+    });
+    expect(screen.getByLabelText(/Oprire de coborâre/i)).toHaveValue('104');
+  });
 });

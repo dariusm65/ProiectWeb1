@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { emitNotificationsRefresh, ridesApi } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
@@ -16,6 +16,9 @@ import { useDocumentMeta } from '../hooks/useDocumentMeta.js';
 
 export function RideDetailsPage() {
   const { rideId } = useParams();
+  const [searchParams] = useSearchParams();
+  const requestedPickupStopId = searchParams.get('pickupStopId');
+  const requestedDropoffStopId = searchParams.get('dropoffStopId');
   const navigate = useNavigate();
   const { user, fetchFn } = useAuth();
 
@@ -56,8 +59,32 @@ export function RideDetailsPage() {
         if (signal.aborted) return;
         setDetails(data);
         if (!preserveStops && data?.stops?.length >= 2) {
-          setPickupStopId(data.stops[0].id);
-          setDropoffStopId(data.stops[data.stops.length - 1].id);
+          const parsedPickupId =
+            requestedPickupStopId !== null && requestedPickupStopId !== ''
+              ? Number(requestedPickupStopId)
+              : NaN;
+          const parsedDropoffId =
+            requestedDropoffStopId !== null && requestedDropoffStopId !== ''
+              ? Number(requestedDropoffStopId)
+              : NaN;
+          const matchedPickup = Number.isFinite(parsedPickupId)
+            ? data.stops.find((s) => Number(s.id) === parsedPickupId)
+            : null;
+          const matchedDropoff = Number.isFinite(parsedDropoffId)
+            ? data.stops.find((s) => Number(s.id) === parsedDropoffId)
+            : null;
+
+          if (
+            matchedPickup &&
+            matchedDropoff &&
+            Number(matchedPickup.stop_order) < Number(matchedDropoff.stop_order)
+          ) {
+            setPickupStopId(matchedPickup.id);
+            setDropoffStopId(matchedDropoff.id);
+          } else {
+            setPickupStopId(data.stops[0].id);
+            setDropoffStopId(data.stops[data.stops.length - 1].id);
+          }
         }
       } catch (err) {
         if (signal.aborted || err?.name === 'AbortError') return;
@@ -68,7 +95,7 @@ export function RideDetailsPage() {
         }
       }
     },
-    [rideId, fetchFn],
+    [rideId, fetchFn, requestedPickupStopId, requestedDropoffStopId],
   );
 
   useEffect(() => {

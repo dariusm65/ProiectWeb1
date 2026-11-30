@@ -792,5 +792,25 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm run build --prefix frontend`: succeeded cleanly (`DashboardPage-*.js` `33.37 kB` / `8.67 kB` gzip; `index-*.js` `294.63 kB` / `93.26 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
 
+---
+
+## Session 2026-12-01 (Part 20) — Preserve Searched Segment (`pickupStopId` & `dropoffStopId`) from `SearchResultsPage.jsx` to `RideDetailsPage.jsx`
+
+### What was planned & built
+1. **Append `?pickupStopId=...&dropoffStopId=...` on search result links (`frontend/src/pages/SearchResultsPage.jsx`):**
+   - Extracted `pickupId` (`ride.pickup_stop?.id ?? ride.matched_pickup_stop?.id ?? ride.pickup_stop_id`) and `dropoffId` (`ride.dropoff_stop?.id ?? ride.matched_dropoff_stop?.id ?? ride.dropoff_stop_id`) on each search result item.
+   - Updated the `"Detalii & Rezervă"` `<Link>` to navigate to `/rides/${ride.ride_id}?pickupStopId=${encodeURIComponent(pickupId)}&dropoffStopId=${encodeURIComponent(dropoffId)}` whenever both stop IDs are present.
+2. **Pre-select matched pickup and dropoff stops in `"Selectează segmentul tău"` (`frontend/src/pages/RideDetailsPage.jsx`):**
+   - Read `pickupStopId` and `dropoffStopId` from `useSearchParams()`.
+   - When `data.stops` loads, if valid matching `pickupStopId` and `dropoffStopId` exist in `data.stops` with `matchedPickup.stop_order < matchedDropoff.stop_order`, pre-selects those stop IDs for `pickupStopId` and `dropoffStopId`; otherwise falls back to `data.stops[0].id` and `data.stops[data.stops.length - 1].id`.
+3. **Added integration test (`frontend/tests/RideSearchAndDetails.test.jsx`):**
+   - Added test `'preserves pickupStopId and dropoffStopId query params from SearchResultsPage into RideDetailsPage segment selector'` verifying that clicking `"Detalii & Rezervă"` on a sub-segment search result (`Turda -> Sibiu`, stop IDs `102` and `104`) pre-selects `102` and `104` in `RideDetailsPage`.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 28/28 tests passed** (`7/7` in `RideSearchAndDetails.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`SearchResultsPage-*.js` `13.91 kB` / `4.68 kB` gzip; `RideDetailsPage-*.js` `14.10 kB` / `4.57 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+
 
 

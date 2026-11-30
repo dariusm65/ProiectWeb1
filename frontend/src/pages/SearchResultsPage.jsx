@@ -347,6 +347,14 @@ export function SearchResultsPage() {
 
           {rides.map((ride) => {
             const priceLei = ride.price_lei ?? ride.segment_price_lei;
+            const pickupId =
+              ride.pickup_stop?.id ?? ride.matched_pickup_stop?.id ?? ride.pickup_stop_id ?? null;
+            const dropoffId =
+              ride.dropoff_stop?.id ?? ride.matched_dropoff_stop?.id ?? ride.dropoff_stop_id ?? null;
+            const detailsUrl =
+              pickupId != null && dropoffId != null
+                ? `/rides/${ride.ride_id}?pickupStopId=${encodeURIComponent(pickupId)}&dropoffStopId=${encodeURIComponent(dropoffId)}`
+                : `/rides/${ride.ride_id}`;
             const stopsList =
               Array.isArray(ride.stops) && ride.stops.length >= 2
                 ? ride.stops
@@ -475,7 +483,7 @@ export function SearchResultsPage() {
                     Cost împărțit echitabil
                   </span>
                   <Link
-                    to={`/rides/${ride.ride_id}`}
+                    to={detailsUrl}
                     className="btn btn-primary"
                     style={{ width: '100%', fontSize: 'var(--font-size-xs)' }}
                     onClick={(e) => e.stopPropagation()}
