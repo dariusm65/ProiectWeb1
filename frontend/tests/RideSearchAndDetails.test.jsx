@@ -339,6 +339,7 @@ describe('SearchResultsPage (DS-004), RideDetailsPage (DS-005) & PublicProfilePa
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Nicio cursă găsită pe acest segment/i })).toBeInTheDocument();
     });
+    expect(screen.getByRole('heading', { name: /0 curse disponibile/i })).toBeInTheDocument();
 
     // Empty-state actions are present
     expect(screen.getByRole('button', { name: /Extinde la 3 km/i })).toBeInTheDocument();

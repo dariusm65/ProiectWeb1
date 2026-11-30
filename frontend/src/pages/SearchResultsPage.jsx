@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ridesApi } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -51,6 +51,26 @@ export function SearchResultsPage() {
   const [selectedRideId, setSelectedRideId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const resultsRef = useRef(null);
+  const prevLoadingRef = useRef(true);
+
+  const scrollToResultsOnMobile = useCallback(() => {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 680px)')?.matches === true &&
+      typeof resultsRef.current?.scrollIntoView === 'function'
+    ) {
+      resultsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (prevLoadingRef.current && !loading) {
+      scrollToResultsOnMobile();
+    }
+    prevLoadingRef.current = loading;
+  }, [loading, scrollToResultsOnMobile]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -131,6 +151,7 @@ export function SearchResultsPage() {
     if (womenOnly) nextParams.womenOnly = 'true';
     if (universityOnly) nextParams.universityOnly = 'true';
     setSearchParams(nextParams);
+    scrollToResultsOnMobile();
   };
 
   const selectedRide = rides.find((r) => r.ride_id === selectedRideId) || rides[0] || null;
@@ -239,7 +260,7 @@ export function SearchResultsPage() {
       </section>
 
       <div className="main-layout" style={selectedRide ? undefined : { gridTemplateColumns: '1fr' }}>
-        <section className="results-column" aria-label="Lista de curse disponibile">
+        <section ref={resultsRef} className="results-column" aria-label="Lista de curse disponibile">
           <div className="results-header">
             <h1 className="results-count">
               {loading

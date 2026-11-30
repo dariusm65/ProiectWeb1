@@ -559,3 +559,20 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `24.68 kB` / `4.69 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 5) — Mobile-Only Smooth Scroll to Search Results / Empty State on `/rides` (`SearchResultsPage.jsx`)
+
+### What was planned & built
+1. **Mobile-only `scrollIntoView` on `.results-column` (`frontend/src/pages/SearchResultsPage.jsx`):**
+   - Attached `resultsRef` to `<section ref={resultsRef} className="results-column">`.
+   - Added `scrollToResultsOnMobile` checking `window.matchMedia('(max-width: 680px)')?.matches === true` and `typeof resultsRef.current?.scrollIntoView === 'function'` before calling `resultsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })`.
+   - Triggered `scrollToResultsOnMobile()` on `handleManualSearchClick` and whenever a search loading cycle finishes (`loading` transitions from `true` to `false`), leaving desktop (`> 680px`) and unauthenticated public search untouched.
+2. **Test assertion verification (`frontend/tests/RideSearchAndDetails.test.jsx`):**
+   - Verified both `0 curse disponibile` and `Nicio cursă găsită pe acest segment` headings in the empty-state test on `/rides`.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`6/6` in `RideSearchAndDetails.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`SearchResultsPage-*.js` `13.47 kB` / `4.55 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
