@@ -214,6 +214,68 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
     };
   }, [loadDashboardData]);
 
+  // Silent background polling (every 15s while visible) and tab-focus refresh for notifications
+  const refreshNotificationsSilently = useCallback(async () => {
+    if (!user) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+
+    if (notifControllerRef.current) {
+      notifControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    notifControllerRef.current = controller;
+    const { signal } = controller;
+
+    try {
+      const notifsRes = await notificationsApi.list(
+        { unreadOnly: unreadOnlyRef.current },
+        { fetchFn, signal },
+      );
+      if (signal.aborted) return;
+      if (Array.isArray(notifsRes?.notifications)) {
+        setNotifications(notifsRes.notifications);
+      }
+      if (typeof notifsRes?.unread_count === 'number') {
+        setUnreadCount(notifsRes.unread_count);
+      }
+    } catch {
+      // Ignore silent background polling / abort errors without displaying error banners or spinners
+    }
+  }, [user, fetchFn]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshNotificationsSilently();
+      }
+    };
+
+    const handleWindowFocus = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        refreshNotificationsSilently();
+      }
+    };
+
+    const intervalId = window.setInterval(refreshNotificationsSilently, 15000);
+    window.addEventListener('focus', handleWindowFocus);
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleWindowFocus);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      if (notifControllerRef.current) {
+        notifControllerRef.current.abort();
+      }
+    };
+  }, [user, refreshNotificationsSilently]);
+
   if (!user) {
     return (
       <div className="dashboard-shell">

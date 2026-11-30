@@ -775,4 +775,22 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `29.05 kB` / `5.52 kB` gzip; `DashboardPage-*.js` `32.39 kB` / `8.44 kB` gzip; `RideDetailsPage-*.js` `13.75 kB` / `4.43 kB` gzip; `RideChatPage-*.js` `10.45 kB` / `3.49 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
 
+---
+
+## Session 2026-11-30 (Part 19) — Automatic 15s Background Polling & Tab-Focus Refresh for Notifications (`Navbar.jsx`, `DashboardPage.jsx`)
+
+### What was planned & built
+1. **Tab-visibility-aware polling & focus refresh in Navbar (`frontend/src/components/Navbar.jsx`):**
+   - Guarded the 15-second (`15000` ms) unread notifications polling callback (`loadUnread`) with `if (typeof document !== 'undefined' && document.hidden) return;` so background tabs do not waste requests.
+   - Added `visibilitychange` (`document.visibilityState === 'visible'`) and `window` `focus` listeners that immediately refresh the unread count badge when the user returns to the tab, with full cleanup of `clearInterval`, event listeners, and `AbortController` on logout or unmount.
+2. **Silent background polling & tab-focus refresh for the notifications list (`frontend/src/pages/DashboardPage.jsx`):**
+   - Added `refreshNotificationsSilently` (using `notifControllerRef` and respecting `unreadOnlyRef.current`) to silently update `notifications` and `unreadCount` without triggering loading spinners or error banners.
+   - Configured a 15-second (`15000` ms) interval while the tab is visible (`!document.hidden`) plus `visibilitychange` (`document.visibilityState === 'visible'`) and `window` `focus` listeners when `user` is authenticated, cleaning up all timers, listeners, and in-flight requests on logout or unmount.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`5/5` in `BookingsDashboardChatReviews.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`DashboardPage-*.js` `33.37 kB` / `8.67 kB` gzip; `index-*.js` `294.63 kB` / `93.26 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+
 

@@ -82,6 +82,9 @@ export function Navbar() {
     let activeController = null;
 
     const loadUnread = async () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
       if (activeController) {
         activeController.abort();
       }
@@ -100,13 +103,33 @@ export function Navbar() {
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadUnread();
+      }
+    };
+
+    const handleWindowFocus = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        loadUnread();
+      }
+    };
+
     loadUnread();
     const intervalId = window.setInterval(loadUnread, 15000);
     window.addEventListener(NOTIFY_REFRESH_EVENT, loadUnread);
+    window.addEventListener('focus', handleWindowFocus);
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
 
     return () => {
       window.clearInterval(intervalId);
       window.removeEventListener(NOTIFY_REFRESH_EVENT, loadUnread);
+      window.removeEventListener('focus', handleWindowFocus);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       if (activeController) {
         activeController.abort();
       }
