@@ -241,6 +241,20 @@ body {
   background: var(--color-primary-soft);
 }
 
+.nav-account-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: fit-content;
+  flex: 0 0 auto;
+  align-self: center;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-sizing: border-box;
+  text-align: center;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -1440,6 +1454,7 @@ input[type="time"].input::-webkit-datetime-edit {
     padding: 0.45rem 0.75rem;
   }
   .nav-container {
+    align-items: center;
     gap: 0.35rem 0.5rem;
   }
   .brand-link {
@@ -1463,10 +1478,21 @@ input[type="time"].input::-webkit-datetime-edit {
   .nav-account-link {
     order: 2;
     margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: fit-content;
+    flex: 0 0 auto;
+    align-self: center;
     font-size: var(--font-size-xs);
     font-weight: 700;
-    padding: 0.32rem 0.65rem;
-    min-height: 34px;
+    line-height: 1.2;
+    padding: 0.35rem 0.7rem;
+    min-height: 32px;
+    height: auto;
+    white-space: nowrap;
+    box-sizing: border-box;
   }
   .nav-links {
     order: 3;

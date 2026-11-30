@@ -641,3 +641,17 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `26.58 kB` / `5.11 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 10) — Centered & Fit-Content `.nav-account-link` Pill (`tokens.css`)
+
+### What was planned & built
+1. **Constrained & centered `.nav-account-link` ("Profilul meu" / "Autentificare / Cont nou") (`frontend/src/tokens.css`):**
+   - Added base `.nav-account-link` rules (`display: inline-flex; align-items: center; justify-content: center; width: fit-content; max-width: fit-content; flex: 0 0 auto; align-self: center; line-height: 1.2; white-space: nowrap; box-sizing: border-box; text-align: center;`) so the account pill never stretches or inflates upon signing in.
+   - At `@media (max-width: 680px)`, kept `.nav-container` with `align-items: center;` and tuned `.nav-account-link` with `padding: 0.35rem 0.7rem`, `min-height: 32px`, `height: auto`, `align-self: center`, and `margin-left: auto;` so it sits centered on the top row alongside `StudRide`.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `27.03 kB` / `5.16 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
