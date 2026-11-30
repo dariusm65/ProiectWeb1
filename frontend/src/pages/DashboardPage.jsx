@@ -398,6 +398,34 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
     );
   };
 
+  const handleEditStopNumericChange = (idx, field, rawValue) => {
+    if (idx === 0) return;
+    const raw = String(rawValue ?? '');
+    if (raw.trim() === '') {
+      handleEditStopField(idx, field, '');
+      return;
+    }
+    const stripped = raw.replace(/^0+(?=\d)/, '');
+    const parsed = Number(stripped);
+    handleEditStopField(idx, field, Number.isFinite(parsed) && parsed >= 0 ? stripped : 0);
+  };
+
+  const handleEditStopNumericBlur = (idx, field) => {
+    if (idx === 0) return;
+    setEditableStops((prev) =>
+      prev.map((s, i) => {
+        if (i !== idx) return s;
+        const raw = s[field];
+        const parsed = Number(raw);
+        const normalized =
+          raw !== '' && raw !== null && raw !== undefined && Number.isFinite(parsed)
+            ? Math.max(0, parsed)
+            : 0;
+        return { ...s, [field]: normalized };
+      }),
+    );
+  };
+
   const handleGeocodeEditorStop = async (idx) => {
     const s = editableStops[idx];
     if (!s) return;
@@ -471,16 +499,18 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
     setActionBanner(null);
     try {
       const payloadStops = editableStops.map((s, idx) => {
+        const safeKm = idx === 0 ? 0 : Math.max(0, Number(s.distance_from_origin_km) || 0);
+        const safeMin = idx === 0 ? 0 : Math.max(0, Number(s.offset_minutes) || 0);
         const stopObj = {
           city_name: String(s.city_name).trim(),
           location_name: String(s.location_name).trim(),
           latitude: Number(s.latitude),
           longitude: Number(s.longitude),
-          distance_from_origin_km: idx === 0 ? 0 : Number(s.distance_from_origin_km),
+          distance_from_origin_km: safeKm,
           estimated_arrival_time: buildIsoTimestampFromDateAndTime(
             editDate,
             editTime,
-            idx === 0 ? 0 : Number(s.offset_minutes),
+            safeMin,
           ),
         };
         if (s.id != null) {
@@ -1060,7 +1090,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                           Modificarea sau eliminarea unei opriri va solicita reconfirmarea pasagerilor confirmați pe segmentele afectate, păstrând neschimbat prețul blocat la rezervare.
                         </p>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-sm)' }}>
+                        <div className="publish-schedule-single">
                           <div className="field">
                             <label htmlFor={`edit-date-${ride.id}`}>Data plecării</label>
                             <input
@@ -1086,12 +1116,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                         {editableStops.map((st, idx) => (
                           <div
                             key={st.id || `new-${idx}`}
-                            style={{
-                              display: 'grid',
-                              gridTemplateColumns: '1fr 1.2fr 100px 120px auto',
-                              gap: 'var(--space-xs)',
-                              alignItems: 'end',
-                            }}
+                            className="publish-stop-row"
                           >
                             <div className="field">
                               <label htmlFor={`ed-city-${ride.id}-${idx}`}>Oraș #{idx + 1}</label>
@@ -1123,10 +1148,11 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                                 min="0"
                                 className="input"
                                 disabled={idx === 0}
-                                value={idx === 0 ? 0 : st.distance_from_origin_km}
+                                value={idx === 0 ? 0 : (st.distance_from_origin_km ?? '')}
                                 onChange={(e) =>
-                                  handleEditStopField(idx, 'distance_from_origin_km', Number(e.target.value))
+                                  handleEditStopNumericChange(idx, 'distance_from_origin_km', e.target.value)
                                 }
+                                onBlur={() => handleEditStopNumericBlur(idx, 'distance_from_origin_km')}
                               />
                             </div>
                             <div className="field">
@@ -1137,13 +1163,14 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                                 min="0"
                                 className="input"
                                 disabled={idx === 0}
-                                value={idx === 0 ? 0 : st.offset_minutes}
+                                value={idx === 0 ? 0 : (st.offset_minutes ?? '')}
                                 onChange={(e) =>
-                                  handleEditStopField(idx, 'offset_minutes', Number(e.target.value))
+                                  handleEditStopNumericChange(idx, 'offset_minutes', e.target.value)
                                 }
+                                onBlur={() => handleEditStopNumericBlur(idx, 'offset_minutes')}
                               />
                             </div>
-                            <div>
+                            <div className="publish-stop-remove">
                               {editableStops.length > 2 && idx > 0 && idx < editableStops.length - 1 && (
                                 <button
                                   type="button"
@@ -1158,7 +1185,7 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                           </div>
                         ))}
 
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.5rem' }}>
                           <button
                             type="button"
                             className="btn"

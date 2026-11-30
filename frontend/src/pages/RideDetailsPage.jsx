@@ -264,7 +264,7 @@ export function RideDetailsPage() {
                     className="tabular"
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '64px 18px 1fr auto',
+                      gridTemplateColumns: '64px 18px minmax(0, 1fr) auto',
                       alignItems: 'center',
                       gap: 'var(--space-sm)',
                       padding: '0.6rem 0.75rem',
@@ -275,7 +275,7 @@ export function RideDetailsPage() {
                   >
                     <strong>{formatBucharestTime(stop.estimated_arrival_time)}</strong>
                     <span className={isTerminal ? 'stop-dot key' : 'stop-dot'} />
-                    <div>
+                    <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                       <strong>{stop.city_name}</strong> · {stop.location_name}
                     </div>
                     <span className="badge badge-uni">{stop.distance_from_origin_km} km</span>

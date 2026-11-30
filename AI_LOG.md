@@ -742,3 +742,20 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`3/3` in `PublishRidePage.test.jsx`).
 - `npm run build --prefix frontend`: succeeded cleanly (`PublishRidePage-*.js` `18.02 kB` / `5.42 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 17) — Responsive Inline Stop Editor & Draft Numeric Inputs in `DashboardPage.jsx` + Mobile Stop Timeline Wrapping in `RideDetailsPage.jsx`
+
+### What was planned & built
+1. **Responsive inline stop editor & draft numeric inputs (`frontend/src/pages/DashboardPage.jsx`):**
+   - Replaced the inline 5-column grid (`gridTemplateColumns: '1fr 1.2fr 100px 120px auto'`) on stop rows inside `"Editor opriri și orar cursă"` with `.publish-stop-row` and `.publish-stop-remove` from `tokens.css`, and replaced the departure date/time 2-column grid with `.publish-schedule-single` so on `@media (max-width: 680px)` city and meeting-point fields span full width, labels wrap cleanly without overlapping, and `Km` / `+ Minute` inputs sit side-by-side at comfortable width.
+   - Added `handleEditStopNumericChange` and `handleEditStopNumericBlur` for `distance_from_origin_km` and `estimated_offset_minutes` (`idx > 0`), allowing temporary empty `""` while erasing, stripping leading zeros before digits (`raw.replace(/^0+(?=\d)/, '')`), keeping `idx === 0` locked at `0`, and normalizing to `Math.max(0, Number(raw) || 0)` on `onBlur` and inside `handleSaveEditedStops`.
+2. **Stop timeline mobile wrapping protection (`frontend/src/pages/RideDetailsPage.jsx`):**
+   - Updated the stop timeline row grid (`line 267`) from `gridTemplateColumns: '64px 18px 1fr auto'` to `gridTemplateColumns: '64px 18px minmax(0, 1fr) auto'` and added `style={{ minWidth: 0, overflowWrap: 'anywhere' }}` on the stop city/location column so long meeting-point text wraps cleanly without clipping on narrow screens.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`5/5` in `BookingsDashboardChatReviews.test.jsx`, `6/6` in `RideSearchAndDetails.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`DashboardPage-*.js` `32.30 kB` / `8.42 kB` gzip; `RideDetailsPage-*.js` `13.56 kB` / `4.39 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
