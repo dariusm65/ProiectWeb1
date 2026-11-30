@@ -315,17 +315,19 @@ describe('API: production SPA serving, CSP and HTTPS (D-021)', () => {
     }
   });
 
-  it('sends a strict CSP allowing OSM tiles + Google Fonts, no HSTS/upgrade on plain HTTP, and Swagger UI still loads', async () => {
+  it('sends a strict CSP allowing OSM tiles + Google Fonts, Referrer-Policy strict-origin-when-cross-origin, no HSTS/upgrade on plain HTTP, and Swagger UI still loads', async () => {
     const app = makeApp({ frontendDistDir: distDir });
     const res = await request(app).get('/').expect(200);
     const csp = res.headers['content-security-policy'];
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self'");
     expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+    expect(csp).toContain('https://tile.openstreetmap.org');
     expect(csp).toContain('https://*.tile.openstreetmap.org');
     expect(csp).toContain('https://fonts.googleapis.com');
     expect(csp).toContain('https://fonts.gstatic.com');
     expect(csp).not.toContain('upgrade-insecure-requests');
+    expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(res.headers['strict-transport-security']).toBeUndefined();
     expect(res.headers['x-powered-by']).toBeUndefined();
 

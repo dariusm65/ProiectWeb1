@@ -507,3 +507,23 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed** (`6/6` in `RideSearchAndDetails.test.jsx`).
 - `npm run build --prefix frontend`: succeeded cleanly; because secondary route pages are lazy-loaded via `React.lazy`, Leaflet (`RouteMap-*.js` `153.09 kB` / `44.90 kB` gzip and `RouteMap-*.css` `15.61 kB` / `6.46 kB` gzip) is code-split into its own on-demand chunk and never loaded on `/`.
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 2) — OpenStreetMap 403 Tile Block Fix (`Referrer-Policy` + Canonical Tile URL) & Short-Route Bounds/Tooltip Framing
+
+### What was planned & built
+1. **Helmet `Referrer-Policy` & CSP `img-src` update (`backend/src/middleware/production.js`, `backend/tests/productionAndReporting.test.js`):**
+   - Set `referrerPolicy: { policy: 'strict-origin-when-cross-origin' }` in `buildHelmetOptions` so requests to OpenStreetMap tile servers send the `Origin`/`Referer` header required by the OSM Tile Usage Policy (Helmet's default `no-referrer` triggered 403 "Access blocked" on `tile.openstreetmap.org`).
+   - Added `'https://tile.openstreetmap.org'` alongside `'https://*.tile.openstreetmap.org'` in `contentSecurityPolicy.directives['img-src']`.
+   - Updated `backend/tests/productionAndReporting.test.js` to assert `Referrer-Policy: strict-origin-when-cross-origin` and both OSM tile origins in `Content-Security-Policy`.
+2. **Canonical OSM tile URL, `invalidateSize` + `fitBounds`, and non-overlapping terminal tooltips (`frontend/src/components/RouteMap.jsx`):**
+   - Switched from the deprecated `{s}.tile.openstreetmap.org` subdomain pattern to `'https://tile.openstreetmap.org/{z}/{x}/{y}.png'` and set `tile.referrerPolicy = 'strict-origin-when-cross-origin'` on `tileloadstart`.
+   - Called `map.invalidateSize({ animate: false })` immediately and inside `requestAnimationFrame`, extended bounds with the origin/destination radius circles, and increased `fitBounds` `maxZoom` to `14` (`padding: [40, 40]`) so short corridors like Sibiu → Ocna Sibiului zoom cleanly.
+   - Positioned permanent tooltips on opposite sides for terminal stops (`direction: 'top'` for origin, `direction: 'bottom'` for destination, and alternating `'top'`/`'bottom'` hover tooltips for intermediate stops) so nearby city labels never overlap.
+
+### Verification
+- `npm test --prefix backend`: **9 test files passed (101 passed, including 26/26 in `productionAndReporting.test.js`; 71 MySQL integration tests skipped in sandbox)**.
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`RouteMap-*.js` `153.85 kB` / `45.18 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).

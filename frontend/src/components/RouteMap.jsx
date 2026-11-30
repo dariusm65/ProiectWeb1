@@ -62,10 +62,16 @@ export function RouteMap({
         preferCanvas: false,
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      const tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19,
-      }).addTo(map);
+      });
+      tileLayer.on('tileloadstart', (evt) => {
+        if (evt?.tile) {
+          evt.tile.referrerPolicy = 'strict-origin-when-cross-origin';
+        }
+      });
+      tileLayer.addTo(map);
 
       const group = L.layerGroup().addTo(map);
 
@@ -105,7 +111,7 @@ export function RouteMap({
     // 1. Search radius rings around origin & destination stops (D-017)
     const first = validStops[0];
     const last = validStops[validStops.length - 1];
-    L.circle([first.latitude, first.longitude], {
+    const originCircle = L.circle([first.latitude, first.longitude], {
       radius: radiusMeters,
       color: PRIMARY_COLOR,
       weight: 1.5,
@@ -115,7 +121,7 @@ export function RouteMap({
       interactive: false,
     }).addTo(group);
 
-    L.circle([last.latitude, last.longitude], {
+    const destCircle = L.circle([last.latitude, last.longitude], {
       radius: radiusMeters,
       color: PRIMARY_COLOR,
       weight: 1.5,
@@ -133,9 +139,11 @@ export function RouteMap({
       lineJoin: 'round',
     }).addTo(group);
 
-    // 3. Stop circle markers with permanent/hover tooltips and location popups
+    // 3. Stop circle markers with non-overlapping terminal permanent tooltips and intermediate hover tooltips
     validStops.forEach((s, idx) => {
-      const isTerminal = idx === 0 || idx === validStops.length - 1;
+      const isOrigin = idx === 0;
+      const isDestination = idx === validStops.length - 1;
+      const isTerminal = isOrigin || isDestination;
       const cityLabel = String(s.city_name || `Oprire #${idx + 1}`);
       const locationLabel = s.location_name ? `${cityLabel} · ${s.location_name}` : cityLabel;
 
@@ -159,29 +167,56 @@ export function RouteMap({
         fillOpacity: 1,
       });
 
+      const tooltipDirection = isOrigin ? 'top' : isDestination ? 'bottom' : idx % 2 === 1 ? 'top' : 'bottom';
+      const tooltipOffset = tooltipDirection === 'top' ? [0, -8] : [0, 8];
+
       marker.bindTooltip(cityLabel, {
         permanent: isTerminal,
-        direction: 'top',
-        offset: [0, -6],
+        direction: tooltipDirection,
+        offset: tooltipOffset,
       });
       marker.bindPopup(locationLabel);
       marker.addTo(group);
     });
 
-    // 4. Frame the active route geography
-    try {
-      const bounds = L.latLngBounds(latLngs);
-      if (bounds.isValid()) {
-        map.fitBounds(bounds, {
-          padding: [36, 36],
-          maxZoom: 13,
-          animate: false,
-        });
+    // 4. Frame the active route geography (including radius circles) and re-measure container size
+    const fitRouteBounds = () => {
+      if (!mapRef.current) return;
+      try {
+        mapRef.current.invalidateSize({ animate: false });
+        const bounds = L.latLngBounds(latLngs);
+        try {
+          const originBounds = originCircle.getBounds?.();
+          const destBounds = destCircle.getBounds?.();
+          if (originBounds?.isValid?.()) bounds.extend(originBounds);
+          if (destBounds?.isValid?.()) bounds.extend(destBounds);
+        } catch {
+          // ignore circle bounds if map pane hasn't projected yet
+        }
+        if (bounds.isValid()) {
+          mapRef.current.fitBounds(bounds, {
+            padding: [40, 40],
+            maxZoom: 14,
+            animate: false,
+          });
+        }
+      } catch {
+        // Safe fallback in headless/jsdom environments where container dimensions are 0
+        mapRef.current.setView(latLngs[0], 11, { animate: false });
       }
-    } catch {
-      // Safe fallback in headless/jsdom environments where container dimensions are 0
-      map.setView(latLngs[0], 8, { animate: false });
-    }
+    };
+
+    fitRouteBounds();
+    const rafId =
+      typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+        ? window.requestAnimationFrame(() => fitRouteBounds())
+        : null;
+
+    return () => {
+      if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
   }, [validStops, radiusKm, hasEnoughStops]);
 
   if (!hasEnoughStops) {

@@ -26,7 +26,10 @@ export function parseBooleanEnv(value) {
 
 /**
  * Helmet options: strict default CSP extended only for what the SPA and Swagger UI need.
- * - img-src: OpenStreetMap tiles for Leaflet maps + data: URIs (Swagger UI icons).
+ * - referrerPolicy: 'strict-origin-when-cross-origin' so OpenStreetMap tile servers receive the
+ *   Origin/Referer header required by the OSM Tile Usage Policy (Helmet's default 'no-referrer'
+ *   triggers 403 Access blocked on tile.openstreetmap.org).
+ * - img-src: OpenStreetMap tiles (tile.openstreetmap.org + *.tile.openstreetmap.org) + data: URIs.
  * - style-src/font-src: Google Fonts used by index.html; 'unsafe-inline' styles for React
  *   style props, Leaflet and Swagger UI's inline <style> (scripts stay 'self'-only).
  * - upgrade-insecure-requests + HSTS only when HTTPS is enforced, so plain-HTTP local
@@ -34,13 +37,21 @@ export function parseBooleanEnv(value) {
  */
 export function buildHelmetOptions({ forceHttps = false } = {}) {
   return {
+    referrerPolicy: {
+      policy: 'strict-origin-when-cross-origin',
+    },
     contentSecurityPolicy: {
       useDefaults: true,
       directives: {
         'default-src': ["'self'"],
         'script-src': ["'self'"],
         'connect-src': ["'self'"],
-        'img-src': ["'self'", 'data:', 'https://*.tile.openstreetmap.org'],
+        'img-src': [
+          "'self'",
+          'data:',
+          'https://tile.openstreetmap.org',
+          'https://*.tile.openstreetmap.org',
+        ],
         'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
         'upgrade-insecure-requests': forceHttps ? [] : null,
