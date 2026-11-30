@@ -11,7 +11,7 @@ const POPULAR_CORRIDORS = [
     route: 'Cluj-Napoca → Sibiu',
     stops: 'Opriri: Turda · Alba Iulia · Sebeș',
     meta: '168 km · 2h 45m',
-    price: '38 lei / segment',
+    price: '38 lei / loc (traseu complet)',
   },
   {
     origin: KNOWN_SURVEY_PLACES[8], // Bacău
@@ -19,7 +19,7 @@ const POPULAR_CORRIDORS = [
     route: 'Bacău → București',
     stops: 'Opriri: Adjud · Mărășești · Focșani · Buzău · Ploiești',
     meta: '298 km · 4h 50m',
-    price: '65 lei / segment',
+    price: '65 lei / loc (traseu complet)',
   },
   {
     origin: KNOWN_SURVEY_PLACES[6], // Timișoara
@@ -27,7 +27,7 @@ const POPULAR_CORRIDORS = [
     route: 'Timișoara → Sibiu',
     stops: 'Opriri: Lugoj · Deva · Sebeș',
     meta: '272 km · 3h 40m',
-    price: '59 lei / segment',
+    price: '59 lei / loc (traseu complet)',
   },
 ];
 
@@ -169,7 +169,7 @@ export function LandingSearchPage() {
             <span>
               <strong>Coridor activ:</strong> Sibiu → Alba Iulia → Turda → Cluj-Napoca
             </span>
-            <span>168 km · de la 38 lei / segment</span>
+            <span>168 km · 38 lei / loc (traseu complet)</span>
           </figcaption>
         </figure>
       </section>

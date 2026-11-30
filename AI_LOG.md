@@ -811,6 +811,20 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm run build --prefix frontend`: succeeded cleanly (`SearchResultsPage-*.js` `13.91 kB` / `4.68 kB` gzip; `RideDetailsPage-*.js` `14.10 kB` / `4.57 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
 
+---
+
+## Session 2026-12-01 (Part 21) — Clarified Full-Route Per-Seat Price Labels on Popular Corridor Showcase Cards (`LandingSearchPage.jsx`)
+
+### What was planned & built
+1. **Updated popular route showcase price labels (`frontend/src/pages/LandingSearchPage.jsx`):**
+   - Replaced the misleading `lei / segment` suffix on the `"Rute frecvente din comunitatea studențească"` cards (`Cluj-Napoca → Sibiu`, `Bacău → București`, `Timișoara → Sibiu`) and the hero corridor caption (`168 km`) with `lei / loc (traseu complet)` (`38 lei / loc (traseu complet)`, `65 lei / loc (traseu complet)`, `59 lei / loc (traseu complet)`) so it accurately reflects full-route per-seat pricing.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 28/28 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.js` `294.68 kB` / `93.26 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+
 
 
 
