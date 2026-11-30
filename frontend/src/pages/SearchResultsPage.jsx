@@ -68,8 +68,19 @@ export function SearchResultsPage() {
   useEffect(() => {
     if (prevLoadingRef.current && !loading) {
       scrollToResultsOnMobile();
+      const rafId =
+        typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+          ? window.requestAnimationFrame(() => scrollToResultsOnMobile())
+          : null;
+      prevLoadingRef.current = loading;
+      return () => {
+        if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+          window.cancelAnimationFrame(rafId);
+        }
+      };
     }
     prevLoadingRef.current = loading;
+    return undefined;
   }, [loading, scrollToResultsOnMobile]);
 
   useEffect(() => {

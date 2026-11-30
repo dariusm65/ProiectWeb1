@@ -668,3 +668,19 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `27.19 kB` / `5.20 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 12) — Mobile `/rides` Scroll Header Clearance (`11rem`), Post-Load `requestAnimationFrame` Scroll & Compact Ticket Cards (`tokens.css`, `SearchResultsPage.jsx`)
+
+### What was planned & built
+1. **Increased mobile `scroll-margin-top` to `11rem` & compacted mobile ride cards (`frontend/src/tokens.css`, `@media (max-width: 680px)`):**
+   - Raised `scroll-margin-top` on `.results-column`, `.results-header`, `.main-layout`, `.auth-shell`, `section[id]`, `.card`, and `.auth-card` to `11rem` at `max-width: 680px` so `.results-header` (available rides count) and the first ride card sit completely clear below the wrapped sticky mobile `.app-header`.
+   - Compacted `.ticket-main` (`padding: 0.75rem; gap: 0.6rem`), `.ticket-stub` (`padding: 0.65rem 0.75rem`), `.ep-time` (`1rem`), `.ep-city` (`1rem`), and `.stub-amount` (`1.55rem`) on mobile so ride cards fit comfortably within the mobile viewport.
+2. **Post-load `requestAnimationFrame` scroll on `/rides` (`frontend/src/pages/SearchResultsPage.jsx`):**
+   - Triggered `scrollToResultsOnMobile()` both immediately when `loading` transitions from `true` to `false` and once inside a `requestAnimationFrame` callback (with `cancelAnimationFrame` cleanup) so `.results-header` and the rendered cards have their final layout dimensions before scrolling.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `27.38 kB` / `5.24 kB` gzip; `SearchResultsPage-*.js` `13.54 kB` / `4.57 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
