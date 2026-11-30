@@ -1,5 +1,5 @@
-import React, { Suspense, lazy } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar.jsx';
 import { Footer } from './components/Footer.jsx';
 import { LandingSearchPage } from './pages/LandingSearchPage.jsx';
@@ -30,6 +30,18 @@ const AdminPage = lazy(() =>
 );
 
 export function App() {
+  const location = useLocation();
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      } catch {
+        // ignore unimplemented window.scrollTo in headless/jsdom test runners
+      }
+    }
+  }, [location.pathname, location.search]);
+
   return (
     <>
       <Navbar />

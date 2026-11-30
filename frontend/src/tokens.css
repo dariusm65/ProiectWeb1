@@ -1435,8 +1435,22 @@ input[type="time"].input::-webkit-datetime-edit {
     border-top: 2px dashed var(--color-border);
     flex-direction: row;
   }
-  .results-column {
-    scroll-margin-top: 1.25rem;
+  .main-layout {
+    padding: var(--space-md);
+    scroll-margin-top: 8.5rem;
+  }
+  .main-layout > *,
+  .results-column > *,
+  .card {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .results-column,
+  .auth-shell,
+  section[id],
+  .card,
+  .auth-card {
+    scroll-margin-top: 8.5rem;
   }
   .empty-results-card {
     padding: var(--space-lg) var(--space-md);

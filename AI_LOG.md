@@ -593,3 +593,19 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `25.39 kB` / `4.81 kB` gzip; `SearchResultsPage-*.js` `13.28 kB` / `4.50 kB` gzip; `AuthPage-*.js` `9.28 kB` / `3.38 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+---
+
+## Session 2026-11-30 (Part 7) — Global Route Scroll-to-Top (`App.jsx`) & Mobile Header Clearance (`tokens.css`)
+
+### What was planned & built
+1. **Global route-change scroll-to-top (`frontend/src/App.jsx`):**
+   - Added a `useLocation()` effect in `App.jsx` (`[location.pathname, location.search]`) that calls `window.scrollTo({ top: 0, left: 0, behavior: 'auto' })` (wrapped in `try/catch` for headless/jsdom environments) whenever the user navigates between routes or search queries, preventing pages from starting mid-scroll.
+2. **Mobile header clearance & overflow protection (`frontend/src/tokens.css`):**
+   - At `max-width: 680px`, set `scroll-margin-top: 8.5rem` on `.main-layout`, `.results-column`, `.auth-shell`, `section[id]`, `.card`, and `.auth-card` so any `scrollIntoView` clears the wrapped sticky mobile `.app-header`.
+   - Added `padding: var(--space-md)` on `.main-layout` and `min-width: 0; max-width: 100%;` on `.main-layout > *`, `.results-column > *`, and `.card` at `max-width: 680px`.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 27/27 tests passed**.
+- `npm run build --prefix frontend`: succeeded cleanly (`index-*.css` `25.56 kB` / `4.85 kB` gzip; `index-*.js` `293.98 kB` / `93.12 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
