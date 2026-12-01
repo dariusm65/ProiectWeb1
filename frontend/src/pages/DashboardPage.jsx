@@ -66,6 +66,55 @@ function formatBookingStatusBadge(booking) {
   }
 }
 
+function formatNotificationBookingBadge(status) {
+  switch (status) {
+    case 'confirmed':
+      return { label: 'Cerere acceptată', className: 'badge badge-uni' };
+    case 'pending_reconfirmation':
+      return { label: 'Reconfirmare necesară', className: 'badge badge-amber' };
+    case 'rejected':
+      return { label: 'Cerere respinsă', className: 'badge badge-cancel' };
+    case 'cancelled':
+      return { label: 'Rezervare anulată', className: 'badge badge-cancel' };
+    case 'expired':
+      return { label: 'Cerere expirată', className: 'badge badge-cancel' };
+    default:
+      return null;
+  }
+}
+
+function formatNotificationBookingError(err, action) {
+  const rawMsg = String(err?.message || '').trim();
+  const code = err?.code;
+  if (code === 'BOOKING_NOT_PENDING' && (!rawMsg || /^Booking\b/i.test(rawMsg))) {
+    return 'Această cerere de rezervare a fost deja procesată și nu mai este în așteptare.';
+  }
+  if (code === 'NO_SEATS_AVAILABLE' && (!rawMsg || /^No free seats\b/i.test(rawMsg))) {
+    return 'Nu mai sunt locuri libere disponibile pe segmentul solicitat.';
+  }
+  if (code === 'RIDE_NOT_ACTIVE' && (!rawMsg || /^Ride\b/i.test(rawMsg))) {
+    return 'Această cursă nu mai este activă.';
+  }
+  if (code === 'STOP_REMOVED' && (!rawMsg || /^Pickup or dropoff\b/i.test(rawMsg))) {
+    return 'Oprirea de urcare sau coborâre a fost eliminată.';
+  }
+  if (code === 'TRIP_COST_CAP_EXCEEDED' && (!rawMsg || /^(Booking|Trip cost)\b/i.test(rawMsg))) {
+    return 'Acceptarea acestei cereri ar depăși plafonul costului declarat al cursei.';
+  }
+  if (code === 'BOOKING_NOT_FOUND' && (!rawMsg || /^Booking\b/i.test(rawMsg))) {
+    return 'Rezervarea nu a putut fi găsită.';
+  }
+  if (code === 'PASSENGER_SUSPENDED' && (!rawMsg || /^Passenger\b/i.test(rawMsg))) {
+    return 'Contul pasagerului este suspendat.';
+  }
+  return (
+    rawMsg ||
+    (action === 'accept'
+      ? 'Cererea de rezervare nu a putut fi acceptată.'
+      : 'Cererea de rezervare nu a putut fi respinsă.')
+  );
+}
+
 export function DashboardPage({ defaultTab = 'passenger' }) {
   const { user, fetchFn } = useAuth();
   const [activeTab, setActiveTab] = useState(defaultTab);
@@ -97,6 +146,10 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
 
   // Review modal target
   const [reviewTarget, setReviewTarget] = useState(null);
+
+  // Per-notification inline booking action state (busy + outcome)
+  const [notifBookingBusyById, setNotifBookingBusyById] = useState({});
+  const [notifBookingOutcomeById, setNotifBookingOutcomeById] = useState({});
 
   const activeControllerRef = useRef(null);
   const notifControllerRef = useRef(null);
@@ -647,6 +700,77 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
       setActionBanner({
         type: 'error',
         text: err?.message || 'Notificarea nu a putut fi marcată ca citită.',
+      });
+    }
+  };
+
+  const handleNotificationBookingDecision = async (notif, action) => {
+    const bookingId = notif.booking_id ?? notif.metadata?.booking_id ?? null;
+    if (bookingId == null || notifBookingBusyById[notif.id]) return;
+
+    setNotifBookingBusyById((prev) => ({ ...prev, [notif.id]: action }));
+    try {
+      if (action === 'accept') {
+        await bookingsApi.accept(bookingId, { fetchFn });
+      } else {
+        await bookingsApi.reject(bookingId, { fetchFn });
+      }
+
+      let readRes = null;
+      if (!notif.is_read) {
+        try {
+          readRes = await notificationsApi.markRead(notif.id, { fetchFn });
+        } catch {
+          // Booking action already succeeded; ignore secondary mark-read failure
+        }
+      }
+
+      const nextStatus = action === 'accept' ? 'confirmed' : 'rejected';
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.id === notif.id ? { ...n, is_read: true, booking_status: nextStatus } : n,
+        ),
+      );
+      if (typeof readRes?.unread_count === 'number') {
+        setUnreadCount(readRes.unread_count);
+      } else if (!notif.is_read) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
+
+      setNotifBookingOutcomeById((prev) => ({
+        ...prev,
+        [notif.id]: {
+          type: 'success',
+          status: nextStatus,
+          markedRead: true,
+          text: action === 'accept' ? 'Cerere acceptată' : 'Cerere respinsă',
+        },
+      }));
+      emitNotificationsRefresh();
+
+      ridesApi
+        .listMine({ fetchFn })
+        .then((ridesRes) => {
+          if (Array.isArray(ridesRes?.rides)) {
+            setMyRides(ridesRes.rides);
+          }
+        })
+        .catch(() => {});
+    } catch (err) {
+      setNotifBookingOutcomeById((prev) => ({
+        ...prev,
+        [notif.id]: {
+          type: 'error',
+          status: 'stale',
+          markedRead: false,
+          text: formatNotificationBookingError(err, action),
+        },
+      }));
+    } finally {
+      setNotifBookingBusyById((prev) => {
+        const next = { ...prev };
+        delete next[notif.id];
+        return next;
       });
     }
   };
@@ -1477,39 +1601,100 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
               </p>
             </div>
           ) : (
-            notifications.map((notif) => (
-              <article
-                key={notif.id}
-                className={notif.is_read ? 'dashboard-item' : 'dashboard-item unread'}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                    <strong>{notif.title}</strong>
-                    {!notif.is_read ? (
-                      <span className="badge badge-amber">Necitită</span>
-                    ) : (
-                      <span className="badge">Citită</span>
-                    )}
-                    <span className="tabular" style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
-                      {formatBucharestDate(notif.created_at)} {formatBucharestTime(notif.created_at)}
-                    </span>
-                  </div>
+            notifications.map((notif) => {
+              const bookingId = notif.booking_id ?? notif.metadata?.booking_id ?? null;
+              const passengerId =
+                notif.passenger_id ?? notif.actor_user_id ?? notif.metadata?.passenger_id ?? null;
+              const apiBookingStatus =
+                notif.booking_status ?? notif.metadata?.booking_status ?? null;
+              const isBookingRequest = notif.type === 'booking_requested' && bookingId != null;
+              const localOutcome = notifBookingOutcomeById[notif.id] || null;
+              const busyAction = notifBookingBusyById[notif.id] || null;
+              const isNotifRead = Boolean(notif.is_read || localOutcome?.markedRead);
+              const effectiveBookingStatus = isBookingRequest
+                ? (localOutcome?.status ?? (apiBookingStatus || 'pending'))
+                : null;
+              const apiStatusBadge =
+                isBookingRequest && !localOutcome && effectiveBookingStatus !== 'pending'
+                  ? formatNotificationBookingBadge(effectiveBookingStatus)
+                  : null;
 
-                  {!notif.is_read && (
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => handleMarkOneRead(notif.id)}
-                    >
-                      Marchează citită
-                    </button>
+              return (
+                <article
+                  key={notif.id}
+                  className={isNotifRead ? 'dashboard-item' : 'dashboard-item unread'}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <strong>{notif.title}</strong>
+                      {!isNotifRead ? (
+                        <span className="badge badge-amber">Necitită</span>
+                      ) : (
+                        <span className="badge">Citită</span>
+                      )}
+                      {apiStatusBadge && (
+                        <span className={apiStatusBadge.className}>{apiStatusBadge.label}</span>
+                      )}
+                      <span className="tabular" style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
+                        {formatBucharestDate(notif.created_at)} {formatBucharestTime(notif.created_at)}
+                      </span>
+                    </div>
+
+                    {!isNotifRead && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => handleMarkOneRead(notif.id)}
+                      >
+                        Marchează citită
+                      </button>
+                    )}
+                  </div>
+                  <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text)' }}>
+                    {notif.message}
+                  </p>
+
+                  {isBookingRequest && (passengerId != null || effectiveBookingStatus === 'pending') && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      {passengerId != null && (
+                        <Link to={`/profile/${passengerId}`} className="btn">
+                          Vezi profilul
+                        </Link>
+                      )}
+                      {effectiveBookingStatus === 'pending' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={Boolean(busyAction)}
+                            onClick={() => handleNotificationBookingDecision(notif, 'accept')}
+                          >
+                            {busyAction === 'accept' ? 'Se acceptă...' : 'Acceptă'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={Boolean(busyAction)}
+                            onClick={() => handleNotificationBookingDecision(notif, 'reject')}
+                          >
+                            {busyAction === 'reject' ? 'Se respinge...' : 'Respinge'}
+                          </button>
+                        </>
+                      )}
+                    </div>
                   )}
-                </div>
-                <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text)' }}>
-                  {notif.message}
-                </p>
-              </article>
-            ))
+
+                  {localOutcome?.text && (
+                    <div
+                      className={`status-banner ${localOutcome.type === 'error' ? 'error' : 'success'}`}
+                      role={localOutcome.type === 'error' ? 'alert' : 'status'}
+                    >
+                      <span>{localOutcome.text}</span>
+                    </div>
+                  )}
+                </article>
+              );
+            })
           )}
         </section>
       )}

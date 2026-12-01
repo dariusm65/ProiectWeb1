@@ -842,6 +842,29 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm run build --prefix frontend`: succeeded cleanly (`SearchResultsPage-*.js` `15.86 kB` / `5.35 kB` gzip; `RideDetailsPage-*.js` `14.30 kB` / `4.64 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
 
+---
+
+## Session 2026-12-01 (Part 23) — Direct `"Vezi profilul"`, `"Acceptă"`, and `"Respinge"` Actions on Incoming Booking-Request Notifications (`notificationService.js`, `openapi.js`, `DashboardPage.jsx`)
+
+### What was planned & built
+1. **Read-only `LEFT JOIN bookings` enrichment on `GET /api/notifications` & `PATCH /api/notifications/:notificationId/read` (`backend/src/services/notificationService.js`, `backend/src/openapi.js`):**
+   - Enriched `NOTIFICATION_SELECT_SQL` with a read-only `LEFT JOIN bookings b` (matching `n.type = 'booking_requested' AND n.idempotency_key REGEXP '^booking_requested:[0-9]+$' AND b.id = CAST(SUBSTRING_INDEX(n.idempotency_key, ':', -1) AS UNSIGNED)`) and `LEFT JOIN rides r ON r.id = b.ride_id` (gated by `r.driver_id = n.user_id`) so incoming driver booking-request notifications include `booking_id`, `passenger_id`, and live `booking_status` without any schema migration.
+   - Documented the nullable `booking_id`, `passenger_id`, and `booking_status` fields on the `Notification` schema in `backend/src/openapi.js`.
+2. **Inline `"Vezi profilul"`, `"Acceptă"`, and `"Respinge"` actions on notification cards (`frontend/src/pages/DashboardPage.jsx`, rendered at `/notifications` and the `"Notificări"` tab):**
+   - Rendered a `"Vezi profilul"` `<Link>` pointing to `/profile/${passengerId}` whenever `passenger_id` is available on a `booking_requested` notification.
+   - When `booking_status` is `'pending'` (and not yet resolved locally), rendered `"Acceptă"` (`POST /api/bookings/${bookingId}/accept` + `PATCH /api/notifications/${notif.id}/read`) and `"Respinge"` (`POST /api/bookings/${bookingId}/reject` + `PATCH /api/notifications/${notif.id}/read`), disabling buttons while in flight, showing inline `"Cerere acceptată"` / `"Cerere respinsă"` feedback on success, and displaying clean Romanian error messages while hiding stale action buttons on backend error (`409` already processed / no free seats).
+   - Rendered status badges (`Cerere acceptată`, `Cerere respinsă`, `Rezervare anulată`, `Cerere expirată`, `Reconfirmare necesară`) instead of active Accept/Reject buttons when `booking_status` from the API is already resolved.
+3. **Added backend & frontend tests (`backend/tests/communityModeration.test.js`, `frontend/tests/BookingsDashboardChatReviews.test.jsx`):**
+   - Added unit and MySQL integration tests in `communityModeration.test.js` verifying `booking_id`, `passenger_id`, and live `booking_status` enrichment on `GET /api/notifications`.
+   - Added frontend test in `BookingsDashboardChatReviews.test.jsx` covering `"Vezi profilul"` (`/profile/:id`), `"Acceptă"`, `"Respinge"`, resolved `booking_status` badges, and hiding stale buttons on `409 NO_SEATS_AVAILABLE`.
+
+### Verification
+- `npm test --prefix backend` (`--no-file-parallelism` against local MySQL 8): **13 test files passed, 174/174 tests passed** (`10/10` in `communityModeration.test.js`).
+- `npm test --prefix frontend`: **6 test files passed, 30/30 tests passed** (`6/6` in `BookingsDashboardChatReviews.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`DashboardPage-*.js` `36.97 kB` / `9.65 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+
 
 
 

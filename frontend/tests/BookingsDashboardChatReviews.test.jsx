@@ -821,4 +821,196 @@ describe('Bookings, Passenger & Driver Dashboard, Ride Chat, Notifications & Mut
     expect(screen.getByRole('button', { name: /Reconfirmă locul/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Anulează gratuit/i })).toBeInTheDocument();
   });
+
+  it('renders "Vezi profilul", "Acceptă", and "Respinge" directly on incoming booking_requested notifications, marks notification read, shows status badges for resolved bookings, and hides stale buttons on error', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, 'driver-jwt');
+
+    const mockNotifs = [
+      {
+        id: 401,
+        user_id: 9,
+        type: 'booking_requested',
+        title: 'Cerere nouă de rezervare',
+        message: 'Paula Pasager a solicitat 1 loc pe segmentul Centru Turda → Gara Sibiu (32 lei).',
+        is_read: false,
+        created_at: '2026-12-01T10:00:00.000Z',
+        booking_id: 901,
+        passenger_id: 21,
+        booking_status: 'pending',
+      },
+      {
+        id: 402,
+        user_id: 9,
+        type: 'booking_requested',
+        title: 'Cerere nouă de rezervare',
+        message: 'Mihai Student a solicitat 1 loc pe segmentul Gara Cluj → Centru Turda (8 lei).',
+        is_read: false,
+        created_at: '2026-12-01T09:55:00.000Z',
+        booking_id: 902,
+        passenger_id: 22,
+        booking_status: 'pending',
+      },
+      {
+        id: 403,
+        user_id: 9,
+        type: 'booking_requested',
+        title: 'Cerere nouă de rezervare',
+        message: 'Alex Student a solicitat 1 loc pe segmentul Centru Turda → Gara Sibiu (32 lei).',
+        is_read: false,
+        created_at: '2026-12-01T09:50:00.000Z',
+        booking_id: 903,
+        passenger_id: 23,
+        booking_status: 'pending',
+      },
+      {
+        id: 404,
+        user_id: 9,
+        type: 'booking_requested',
+        title: 'Cerere nouă de rezervare',
+        message: 'Elena Student a solicitat 1 loc.',
+        is_read: true,
+        created_at: '2026-12-01T09:40:00.000Z',
+        booking_id: 904,
+        passenger_id: 24,
+        booking_status: 'cancelled',
+      },
+    ];
+
+    const fetchMock = vi.fn().mockImplementation(async (url, init = {}) => {
+      if (url === '/api/auth/me') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            user: {
+              id: 9,
+              email: 'dana@ulbsibiu.ro',
+              full_name: 'Dana Driver',
+              gender: 'female',
+              has_university_badge: true,
+              role: 'user',
+            },
+          }),
+        };
+      }
+      if (url === '/api/bookings/me') {
+        return { ok: true, status: 200, json: async () => ({ bookings: [] }) };
+      }
+      if (url === '/api/rides/me') {
+        return { ok: true, status: 200, json: async () => ({ rides: [] }) };
+      }
+      if (url === '/api/recurring-rides/me') {
+        return { ok: true, status: 200, json: async () => ({ rules: [] }) };
+      }
+      if (url.startsWith('/api/notifications') && (!init.method || init.method === 'GET')) {
+        return { ok: true, status: 200, json: async () => ({ notifications: mockNotifs, unread_count: 3 }) };
+      }
+      if (url === '/api/bookings/901/accept' && init.method === 'POST') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ booking: { id: 901, status: 'confirmed' }, auto_rejected_ids: [] }),
+        };
+      }
+      if (url === '/api/notifications/401/read' && init.method === 'PATCH') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ notification: { ...mockNotifs[0], is_read: true }, unread_count: 2 }),
+        };
+      }
+      if (url === '/api/bookings/902/reject' && init.method === 'POST') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ booking: { id: 902, status: 'rejected' } }),
+        };
+      }
+      if (url === '/api/notifications/402/read' && init.method === 'PATCH') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ notification: { ...mockNotifs[1], is_read: true }, unread_count: 1 }),
+        };
+      }
+      if (url === '/api/bookings/903/accept' && init.method === 'POST') {
+        return {
+          ok: false,
+          status: 409,
+          json: async () => ({
+            error: 'NO_SEATS_AVAILABLE',
+            message: 'No free seats remaining on the requested segment',
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <ThemeProvider>
+          <AuthProvider fetchFn={fetchMock}>
+            <Routes>
+              <Route path="/notifications" element={<DashboardPage defaultTab="notifications" />} />
+            </Routes>
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Paula Pasager a solicitat 1 loc/i)).toBeInTheDocument();
+    });
+
+    // All 4 booking_requested notifications with passenger_id render "Vezi profilul" links to /profile/:id
+    const profileLinks = screen.getAllByRole('link', { name: 'Vezi profilul' });
+    expect(profileLinks.map((el) => el.getAttribute('href'))).toEqual([
+      '/profile/21',
+      '/profile/22',
+      '/profile/23',
+      '/profile/24',
+    ]);
+
+    // Notification #404 (booking_status: 'cancelled') shows status badge instead of Accept/Reject
+    expect(screen.getByText('Rezervare anulată')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Acceptă' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Respinge' })).toHaveLength(3);
+
+    // 1. Click "Acceptă" on notification #401 (booking 901)
+    await user.click(screen.getAllByRole('button', { name: 'Acceptă' })[0]);
+    await waitFor(() => {
+      expect(screen.getByText('Cerere acceptată')).toBeInTheDocument();
+    });
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => u === '/api/bookings/901/accept' && i?.method === 'POST'),
+    ).toBe(true);
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => u === '/api/notifications/401/read' && i?.method === 'PATCH'),
+    ).toBe(true);
+
+    // 2. Click "Respinge" on notification #402 (booking 902)
+    await user.click(screen.getAllByRole('button', { name: 'Respinge' })[0]);
+    await waitFor(() => {
+      expect(screen.getByText('Cerere respinsă')).toBeInTheDocument();
+    });
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => u === '/api/bookings/902/reject' && i?.method === 'POST'),
+    ).toBe(true);
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => u === '/api/notifications/402/read' && i?.method === 'PATCH'),
+    ).toBe(true);
+
+    // 3. Click "Acceptă" on stale notification #403 (booking 903 -> 409 NO_SEATS_AVAILABLE)
+    await user.click(screen.getByRole('button', { name: 'Acceptă' }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Nu mai sunt locuri libere disponibile pe segmentul solicitat/i),
+      ).toBeInTheDocument();
+    });
+    // Stale Accept/Reject buttons are now all hidden, while all 4 "Vezi profilul" links remain
+    expect(screen.queryByRole('button', { name: 'Acceptă' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Respinge' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Vezi profilul' })).toHaveLength(4);
+  });
 });

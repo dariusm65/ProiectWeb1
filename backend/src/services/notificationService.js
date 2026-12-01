@@ -6,6 +6,26 @@
 import { ApiError } from '../errors.js';
 import { reconcileRidesLazily } from './rideService.js';
 
+const NOTIFICATION_SELECT_SQL = `
+  SELECT n.id,
+         n.user_id,
+         n.type,
+         n.title,
+         n.message,
+         n.is_read,
+         n.created_at,
+         CASE WHEN r.driver_id = n.user_id THEN b.id ELSE NULL END AS booking_id,
+         CASE WHEN r.driver_id = n.user_id THEN b.passenger_id ELSE NULL END AS passenger_id,
+         CASE WHEN r.driver_id = n.user_id THEN b.status ELSE NULL END AS booking_status
+  FROM notifications n
+  LEFT JOIN bookings b
+    ON n.type = 'booking_requested'
+   AND n.idempotency_key REGEXP '^booking_requested:[0-9]+$'
+   AND b.id = CAST(SUBSTRING_INDEX(n.idempotency_key, ':', -1) AS UNSIGNED)
+  LEFT JOIN rides r
+    ON r.id = b.ride_id
+`;
+
 function formatNotification(row) {
   return {
     id: row.id,
@@ -15,6 +35,9 @@ function formatNotification(row) {
     message: row.message,
     is_read: Boolean(row.is_read),
     created_at: row.created_at,
+    booking_id: row.booking_id != null ? Number(row.booking_id) : null,
+    passenger_id: row.passenger_id != null ? Number(row.passenger_id) : null,
+    booking_status: row.booking_status ?? null,
   };
 }
 
@@ -56,17 +79,16 @@ async function getUnreadCount(pool, userId) {
 export async function listMyNotifications(pool, user, { unreadOnly = false } = {}, now) {
   await reconcileUserRidesLazily(pool, user.id, now);
 
-  const conditions = ['user_id = ?'];
+  const conditions = ['n.user_id = ?'];
   const args = [user.id];
   if (unreadOnly) {
-    conditions.push('is_read = FALSE');
+    conditions.push('n.is_read = FALSE');
   }
 
   const [rows] = await pool.query(
-    `SELECT id, user_id, type, title, message, is_read, created_at
-     FROM notifications
+    `${NOTIFICATION_SELECT_SQL}
      WHERE ${conditions.join(' AND ')}
-     ORDER BY created_at DESC, id DESC`,
+     ORDER BY n.created_at DESC, n.id DESC`,
     args,
   );
   const unreadCount = await getUnreadCount(pool, user.id);
@@ -83,7 +105,7 @@ export async function listMyNotifications(pool, user, { unreadOnly = false } = {
  */
 export async function markNotificationRead(pool, user, notificationId) {
   const [rows] = await pool.query(
-    'SELECT id, user_id, type, title, message, is_read, created_at FROM notifications WHERE id = ?',
+    `${NOTIFICATION_SELECT_SQL} WHERE n.id = ?`,
     [notificationId],
   );
   if (rows.length === 0) {

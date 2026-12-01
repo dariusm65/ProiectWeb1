@@ -351,6 +351,13 @@ export const openapiSpec = {
           message: { type: 'string' },
           is_read: { type: 'boolean' },
           created_at: { type: 'string', format: 'date-time' },
+          booking_id: { type: 'integer', nullable: true },
+          passenger_id: { type: 'integer', nullable: true },
+          booking_status: {
+            type: 'string',
+            nullable: true,
+            enum: ['pending', 'confirmed', 'rejected', 'cancelled', 'pending_reconfirmation', 'expired', null],
+          },
         },
       },
       Review: {

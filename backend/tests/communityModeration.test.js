@@ -19,6 +19,7 @@ import request from 'supertest';
 import { isAuthorizedChatParticipant } from '../src/services/chatService.js';
 import { evaluateReviewEligibility } from '../src/services/reviewService.js';
 import { canModerateTargetUser, validateReportTargetInput } from '../src/services/moderationService.js';
+import { listMyNotifications } from '../src/services/notificationService.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../..');
@@ -206,6 +207,68 @@ describe('unit: Slice 5 pure domain and authorization helpers (D-008, D-011, D-0
         message_id: null,
       }),
     ).toBe(true);
+  });
+
+  it('listMyNotifications enriches booking_requested rows with booking_id, passenger_id, and booking_status via LEFT JOIN bookings', async () => {
+    const queries = [];
+    const mockPool = {
+      query: async (sql, args) => {
+        queries.push({ sql, args });
+        if (sql.includes('SELECT DISTINCT r.id AS ride_id')) {
+          return [[]];
+        }
+        if (sql.includes('LEFT JOIN bookings b')) {
+          return [[
+            {
+              id: 301,
+              user_id: 9,
+              type: 'booking_requested',
+              title: 'Cerere nouă de rezervare',
+              message: 'Paula a solicitat 1 loc.',
+              is_read: 0,
+              created_at: new Date('2026-12-01T10:00:00Z'),
+              booking_id: 501,
+              passenger_id: 21,
+              booking_status: 'pending',
+            },
+            {
+              id: 300,
+              user_id: 9,
+              type: 'chat_message',
+              title: 'Mesaj nou',
+              message: 'Salut!',
+              is_read: 1,
+              created_at: new Date('2026-12-01T09:50:00Z'),
+              booking_id: null,
+              passenger_id: null,
+              booking_status: null,
+            },
+          ]];
+        }
+        return [[{ unread_count: 1 }]];
+      },
+    };
+
+    const res = await listMyNotifications(mockPool, { id: 9 }, { unreadOnly: false }, new Date('2026-12-01T10:05:00Z'));
+    expect(res.unread_count).toBe(1);
+    expect(res.notifications).toHaveLength(2);
+    expect(res.notifications[0]).toMatchObject({
+      id: 301,
+      type: 'booking_requested',
+      is_read: false,
+      booking_id: 501,
+      passenger_id: 21,
+      booking_status: 'pending',
+    });
+    expect(res.notifications[1]).toMatchObject({
+      id: 300,
+      type: 'chat_message',
+      is_read: true,
+      booking_id: null,
+      passenger_id: null,
+      booking_status: null,
+    });
+    expect(queries.some((q) => q.sql.includes('LEFT JOIN bookings b'))).toBe(true);
   });
 });
 
@@ -912,5 +975,48 @@ describe.skipIf(!admin)('integration: ride chat, notifications, mutual ratings &
       bPendLate.body.booking.id,
     ]);
     expect(reconciledBooking.status).toBe('expired');
+  });
+
+  it('GET /api/notifications enriches incoming booking_requested notifications with booking_id, passenger_id, and live booking_status', async () => {
+    const driver = await createUser({ name: 'Driver Daria' });
+    const pax1 = await createUser({ name: 'Pax Paula' });
+    const pax2 = await createUser({ name: 'Pax Mihai' });
+    const { ride, stops } = await publishTestRide(driver, '2026-12-04');
+
+    const b1 = await request(app)
+      .post(`/api/rides/${ride.id}/bookings`)
+      .set(auth(pax1))
+      .send({ pickup_stop_id: stops[0].id, dropoff_stop_id: stops[2].id })
+      .expect(201);
+    const b2 = await request(app)
+      .post(`/api/rides/${ride.id}/bookings`)
+      .set(auth(pax2))
+      .send({ pickup_stop_id: stops[1].id, dropoff_stop_id: stops[3].id })
+      .expect(201);
+
+    const initialNotifs = await request(app).get('/api/notifications').set(auth(driver)).expect(200);
+    const n1 = initialNotifs.body.notifications.find((n) => n.booking_id === b1.body.booking.id);
+    const n2 = initialNotifs.body.notifications.find((n) => n.booking_id === b2.body.booking.id);
+    expect(n1).toMatchObject({
+      type: 'booking_requested',
+      booking_id: b1.body.booking.id,
+      passenger_id: pax1.id,
+      booking_status: 'pending',
+    });
+    expect(n2).toMatchObject({
+      type: 'booking_requested',
+      booking_id: b2.body.booking.id,
+      passenger_id: pax2.id,
+      booking_status: 'pending',
+    });
+
+    await request(app).post(`/api/bookings/${b1.body.booking.id}/accept`).set(auth(driver)).expect(200);
+    await request(app).post(`/api/bookings/${b2.body.booking.id}/reject`).set(auth(driver)).expect(200);
+
+    const updatedNotifs = await request(app).get('/api/notifications').set(auth(driver)).expect(200);
+    const updatedN1 = updatedNotifs.body.notifications.find((n) => n.booking_id === b1.body.booking.id);
+    const updatedN2 = updatedNotifs.body.notifications.find((n) => n.booking_id === b2.body.booking.id);
+    expect(updatedN1.booking_status).toBe('confirmed');
+    expect(updatedN2.booking_status).toBe('rejected');
   });
 });
