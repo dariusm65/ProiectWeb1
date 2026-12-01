@@ -824,6 +824,25 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm run build --prefix frontend`: succeeded cleanly (`index-*.js` `294.68 kB` / `93.26 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
 
+---
+
+## Session 2026-12-01 (Part 22) — Persist Active Search Criteria in URL Search Params & Restore on Browser Back (`SearchResultsPage.jsx`, `RideDetailsPage.jsx`)
+
+### What was planned & built
+1. **URL search-param persistence and external history sync (`frontend/src/pages/SearchResultsPage.jsx`):**
+   - Added `parseSearchStateFromParams` and `buildSearchUrlParams` so search state (`originText`, `destText`, `originCoords`, `destCoords`, `date`, `radiusKm`, `womenOnly`, `universityOnly`) initializes from `useSearchParams()` whenever query params are present (falling back to default `Sibiu -> Cluj-Napoca` only when absent) and stays synchronized if URL search params change via browser Back/Forward.
+   - Added `persistSearchParams(..., { replace: true })` and wired it to every search execution and filter update (`GeocodeAutocomplete` selection, `"Caută curse"`, date input, radius chips, empty-state `"Extinde la 3 km"` / `"Extinde la 5 km"`, `womenOnly` / `universityOnly` toggles, and `"Resetează filtrele"`), and passed `state={{ fromSearch }}` on the `"Detalii & Rezervă"` `<Link>`.
+2. **History-aware back navigation (`frontend/src/pages/RideDetailsPage.jsx`):**
+   - Replaced the static `<Link to="/rides">Înapoi la căutare</Link>` with `handleBackToSearch`, which calls `navigate(-1)` when router history is available (`location.key !== 'default'`), falling back to `location.state?.fromSearch` or `'/rides'`.
+3. **Added integration test (`frontend/tests/RideSearchAndDetails.test.jsx`):**
+   - Added `'persists active search criteria in URL search params and restores them when navigating back from RideDetailsPage'` verifying that searching `Turda -> Alba Iulia` with `date=2026-12-04` and `radiusKm=3` persists to URL search params and is fully restored after navigating to `/rides/42` and pressing Back.
+
+### Verification
+- `npm test --prefix frontend`: **6 test files passed, 29/29 tests passed** (`8/8` in `RideSearchAndDetails.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`SearchResultsPage-*.js` `15.86 kB` / `5.35 kB` gzip; `RideDetailsPage-*.js` `14.30 kB` / `4.64 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+
 
 
 

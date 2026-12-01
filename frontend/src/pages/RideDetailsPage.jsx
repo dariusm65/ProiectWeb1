@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { emitNotificationsRefresh, ridesApi } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
@@ -16,11 +16,22 @@ import { useDocumentMeta } from '../hooks/useDocumentMeta.js';
 
 export function RideDetailsPage() {
   const { rideId } = useParams();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const requestedPickupStopId = searchParams.get('pickupStopId');
   const requestedDropoffStopId = searchParams.get('dropoffStopId');
   const navigate = useNavigate();
   const { user, fetchFn } = useAuth();
+
+  const handleBackToSearch = () => {
+    if (location.key !== 'default') {
+      navigate(-1);
+    } else if (location.state?.fromSearch) {
+      navigate(location.state.fromSearch);
+    } else {
+      navigate('/rides');
+    }
+  };
 
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -128,9 +139,11 @@ export function RideDetailsPage() {
             <div>
               <strong>Eroare:</strong> {error || 'Cursa nu a fost găsită.'}
             </div>
-            <Link to="/rides" className="btn">
-              Înapoi la căutare
-            </Link>
+            <div className="status-banner-actions">
+              <button type="button" className="btn" onClick={handleBackToSearch}>
+                Înapoi la căutare
+              </button>
+            </div>
           </div>
         </div>
       </div>

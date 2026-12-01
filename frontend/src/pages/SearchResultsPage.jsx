@@ -17,6 +17,83 @@ import {
 } from '../domain/bucharestTime.js';
 import { useDocumentMeta } from '../hooks/useDocumentMeta.js';
 
+const DEFAULT_ORIGIN_PLACE = KNOWN_SURVEY_PLACES[4];
+const DEFAULT_DEST_PLACE = KNOWN_SURVEY_PLACES[0];
+const DEFAULT_ORIGIN_LABEL = 'Sibiu (Gara Mare Sibiu)';
+const DEFAULT_DEST_LABEL = 'Cluj-Napoca (Campus Hașdeu)';
+
+function parseNumberParam(raw, fallback) {
+  if (raw === null || raw === '') return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function parseSearchStateFromParams(params) {
+  const originLabel =
+    params.get('originLabel') || params.get('origin') || DEFAULT_ORIGIN_LABEL;
+  const destLabel =
+    params.get('destLabel') || params.get('destination') || DEFAULT_DEST_LABEL;
+  const hasOriginLabel = Boolean(params.get('originLabel') || params.get('origin'));
+  const hasDestLabel = Boolean(params.get('destLabel') || params.get('destination'));
+  const matchedOrigin = hasOriginLabel ? resolveKnownSurveyPlace(originLabel) : null;
+  const matchedDest = hasDestLabel ? resolveKnownSurveyPlace(destLabel) : null;
+
+  const originLat = parseNumberParam(
+    params.get('originLat'),
+    matchedOrigin ? matchedOrigin.latitude : DEFAULT_ORIGIN_PLACE.latitude,
+  );
+  const originLng = parseNumberParam(
+    params.get('originLng'),
+    matchedOrigin ? matchedOrigin.longitude : DEFAULT_ORIGIN_PLACE.longitude,
+  );
+  const destLat = parseNumberParam(
+    params.get('destLat'),
+    matchedDest ? matchedDest.latitude : DEFAULT_DEST_PLACE.latitude,
+  );
+  const destLng = parseNumberParam(
+    params.get('destLng'),
+    matchedDest ? matchedDest.longitude : DEFAULT_DEST_PLACE.longitude,
+  );
+  const rawRadius = parseNumberParam(params.get('radiusKm'), 1);
+
+  return {
+    originText: originLabel,
+    destText: destLabel,
+    originCoords: { lat: originLat, lng: originLng },
+    destCoords: { lat: destLat, lng: destLng },
+    date: params.get('date') || '',
+    radiusKm: rawRadius > 0 ? rawRadius : 1,
+    womenOnly: params.get('womenOnly') === 'true',
+    universityOnly: params.get('universityOnly') === 'true',
+  };
+}
+
+function buildSearchUrlParams({
+  originCoords,
+  destCoords,
+  originText,
+  destText,
+  date,
+  radiusKm,
+  womenOnly,
+  universityOnly,
+}) {
+  const nextParams = new URLSearchParams();
+  nextParams.set('originLat', String(originCoords.lat));
+  nextParams.set('originLng', String(originCoords.lng));
+  nextParams.set('destLat', String(destCoords.lat));
+  nextParams.set('destLng', String(destCoords.lng));
+  const trimmedOrigin = String(originText || '').trim();
+  const trimmedDest = String(destText || '').trim();
+  if (trimmedOrigin) nextParams.set('originLabel', trimmedOrigin);
+  if (trimmedDest) nextParams.set('destLabel', trimmedDest);
+  nextParams.set('radiusKm', String(radiusKm));
+  if (date) nextParams.set('date', date);
+  if (womenOnly) nextParams.set('womenOnly', 'true');
+  if (universityOnly) nextParams.set('universityOnly', 'true');
+  return nextParams;
+}
+
 export function SearchResultsPage() {
   useDocumentMeta({
     title: 'StudRide · Rezultate Căutare Curse & Hartă Segmente',
@@ -26,25 +103,16 @@ export function SearchResultsPage() {
 
   const { fetchFn } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const initialState = parseSearchStateFromParams(searchParams);
 
-  const [originText, setOriginText] = useState(
-    searchParams.get('originLabel') || 'Sibiu (Gara Mare Sibiu)',
-  );
-  const [destText, setDestText] = useState(
-    searchParams.get('destLabel') || 'Cluj-Napoca (Campus Hașdeu)',
-  );
-  const [originCoords, setOriginCoords] = useState({
-    lat: Number(searchParams.get('originLat') || KNOWN_SURVEY_PLACES[4].latitude),
-    lng: Number(searchParams.get('originLng') || KNOWN_SURVEY_PLACES[4].longitude),
-  });
-  const [destCoords, setDestCoords] = useState({
-    lat: Number(searchParams.get('destLat') || KNOWN_SURVEY_PLACES[0].latitude),
-    lng: Number(searchParams.get('destLng') || KNOWN_SURVEY_PLACES[0].longitude),
-  });
-  const [date, setDate] = useState(searchParams.get('date') || '');
-  const [radiusKm, setRadiusKm] = useState(Number(searchParams.get('radiusKm') || 1));
-  const [womenOnly, setWomenOnly] = useState(searchParams.get('womenOnly') === 'true');
-  const [universityOnly, setUniversityOnly] = useState(searchParams.get('universityOnly') === 'true');
+  const [originText, setOriginText] = useState(initialState.originText);
+  const [destText, setDestText] = useState(initialState.destText);
+  const [originCoords, setOriginCoords] = useState(initialState.originCoords);
+  const [destCoords, setDestCoords] = useState(initialState.destCoords);
+  const [date, setDate] = useState(initialState.date);
+  const [radiusKm, setRadiusKm] = useState(initialState.radiusKm);
+  const [womenOnly, setWomenOnly] = useState(initialState.womenOnly);
+  const [universityOnly, setUniversityOnly] = useState(initialState.universityOnly);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const [rides, setRides] = useState([]);
@@ -53,6 +121,51 @@ export function SearchResultsPage() {
   const [error, setError] = useState('');
   const resultsRef = useRef(null);
   const prevLoadingRef = useRef(true);
+  const lastSyncedParamsRef = useRef(searchParams.toString());
+
+  const persistSearchParams = useCallback(
+    (overrides = {}) => {
+      const nextParams = buildSearchUrlParams({
+        originCoords: overrides.originCoords ?? originCoords,
+        destCoords: overrides.destCoords ?? destCoords,
+        originText: overrides.originText !== undefined ? overrides.originText : originText,
+        destText: overrides.destText !== undefined ? overrides.destText : destText,
+        date: overrides.date !== undefined ? overrides.date : date,
+        radiusKm: overrides.radiusKm !== undefined ? overrides.radiusKm : radiusKm,
+        womenOnly: overrides.womenOnly !== undefined ? overrides.womenOnly : womenOnly,
+        universityOnly:
+          overrides.universityOnly !== undefined ? overrides.universityOnly : universityOnly,
+      });
+      lastSyncedParamsRef.current = nextParams.toString();
+      setSearchParams(nextParams, { replace: true });
+    },
+    [
+      originCoords,
+      destCoords,
+      originText,
+      destText,
+      date,
+      radiusKm,
+      womenOnly,
+      universityOnly,
+      setSearchParams,
+    ],
+  );
+
+  const searchParamsKey = searchParams.toString();
+  useEffect(() => {
+    if (searchParamsKey === lastSyncedParamsRef.current) return;
+    lastSyncedParamsRef.current = searchParamsKey;
+    const next = parseSearchStateFromParams(searchParams);
+    setOriginText(next.originText);
+    setDestText(next.destText);
+    setOriginCoords(next.originCoords);
+    setDestCoords(next.destCoords);
+    setDate(next.date);
+    setRadiusKm(next.radiusKm);
+    setWomenOnly(next.womenOnly);
+    setUniversityOnly(next.universityOnly);
+  }, [searchParams, searchParamsKey]);
 
   const scrollToResultsOnMobile = useCallback(() => {
     if (
@@ -148,21 +261,18 @@ export function SearchResultsPage() {
 
     setOriginCoords(nextOrigin);
     setDestCoords(nextDest);
-
-    const nextParams = {
-      originLat: String(nextOrigin.lat),
-      originLng: String(nextOrigin.lng),
-      destLat: String(nextDest.lat),
-      destLng: String(nextDest.lng),
-      originLabel: originText,
-      destLabel: destText,
-      radiusKm: String(radiusKm),
-    };
-    if (date) nextParams.date = date;
-    if (womenOnly) nextParams.womenOnly = 'true';
-    if (universityOnly) nextParams.universityOnly = 'true';
-    setSearchParams(nextParams);
+    persistSearchParams({
+      originCoords: nextOrigin,
+      destCoords: nextDest,
+      originText,
+      destText,
+    });
     scrollToResultsOnMobile();
+  };
+
+  const handleRadiusChange = (nextRadius) => {
+    setRadiusKm(nextRadius);
+    persistSearchParams({ radiusKm: nextRadius });
   };
 
   const selectedRide = rides.find((r) => r.ride_id === selectedRideId) || rides[0] || null;
@@ -198,14 +308,26 @@ export function SearchResultsPage() {
               label="Plecare (Origine)"
               value={originText}
               onChange={setOriginText}
-              onSelectPlace={(p) => setOriginCoords({ lat: p.latitude, lng: p.longitude })}
+              onSelectPlace={(p) => {
+                const nextCoords = { lat: p.latitude, lng: p.longitude };
+                const nextLabel = `${p.city_name} (${p.location_name})`;
+                setOriginText(nextLabel);
+                setOriginCoords(nextCoords);
+                persistSearchParams({ originCoords: nextCoords, originText: nextLabel });
+              }}
             />
             <GeocodeAutocomplete
               id="search-dest"
               label="Destinație"
               value={destText}
               onChange={setDestText}
-              onSelectPlace={(p) => setDestCoords({ lat: p.latitude, lng: p.longitude })}
+              onSelectPlace={(p) => {
+                const nextCoords = { lat: p.latitude, lng: p.longitude };
+                const nextLabel = `${p.city_name} (${p.location_name})`;
+                setDestText(nextLabel);
+                setDestCoords(nextCoords);
+                persistSearchParams({ destCoords: nextCoords, destText: nextLabel });
+              }}
             />
             <div className="field">
               <label htmlFor="search-date">Data plecării (opțional)</label>
@@ -214,7 +336,11 @@ export function SearchResultsPage() {
                 type="date"
                 className="input"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  setDate(nextDate);
+                  persistSearchParams({ date: nextDate });
+                }}
               />
             </div>
             <button
@@ -241,7 +367,7 @@ export function SearchResultsPage() {
                   type="button"
                   aria-pressed={radiusKm === r.val}
                   className={radiusKm === r.val ? 'chip-btn active' : 'chip-btn'}
-                  onClick={() => setRadiusKm(r.val)}
+                  onClick={() => handleRadiusChange(r.val)}
                 >
                   {r.label}
                 </button>
@@ -253,7 +379,11 @@ export function SearchResultsPage() {
                 <input
                   type="checkbox"
                   checked={womenOnly}
-                  onChange={(e) => setWomenOnly(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setWomenOnly(checked);
+                    persistSearchParams({ womenOnly: checked });
+                  }}
                 />
                 <span>Doar curse pentru femei (Women-only)</span>
               </label>
@@ -261,7 +391,11 @@ export function SearchResultsPage() {
                 <input
                   type="checkbox"
                   checked={universityOnly}
-                  onChange={(e) => setUniversityOnly(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setUniversityOnly(checked);
+                    persistSearchParams({ universityOnly: checked });
+                  }}
                 />
                 <span>Doar șoferi validați universitar</span>
               </label>
@@ -314,14 +448,14 @@ export function SearchResultsPage() {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => setRadiusKm(3)}
+                  onClick={() => handleRadiusChange(3)}
                 >
                   Extinde la 3 km
                 </button>
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => setRadiusKm(5)}
+                  onClick={() => handleRadiusChange(5)}
                 >
                   Extinde la 5 km
                 </button>
@@ -333,6 +467,7 @@ export function SearchResultsPage() {
                       setDate('');
                       setWomenOnly(false);
                       setUniversityOnly(false);
+                      persistSearchParams({ date: '', womenOnly: false, universityOnly: false });
                     }}
                   >
                     Resetează filtrele
@@ -484,6 +619,7 @@ export function SearchResultsPage() {
                   </span>
                   <Link
                     to={detailsUrl}
+                    state={{ fromSearch: searchParamsKey ? `/rides?${searchParamsKey}` : '/rides' }}
                     className="btn btn-primary"
                     style={{ width: '100%', fontSize: 'var(--font-size-xs)' }}
                     onClick={(e) => e.stopPropagation()}

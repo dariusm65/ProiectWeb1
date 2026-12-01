@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider } from '../src/context/AuthContext.jsx';
 import { ThemeProvider } from '../src/context/ThemeContext.jsx';
 import { SearchResultsPage } from '../src/pages/SearchResultsPage.jsx';
@@ -481,5 +481,118 @@ describe('SearchResultsPage (DS-004), RideDetailsPage (DS-005) & PublicProfilePa
       expect(screen.getByLabelText(/Oprire de urcare/i)).toHaveValue('102');
     });
     expect(screen.getByLabelText(/Oprire de coborâre/i)).toHaveValue('104');
+  });
+
+  it('persists active search criteria in URL search params and restores them when navigating back from RideDetailsPage', async () => {
+    let latestLocation = null;
+    function LocationObserver() {
+      latestLocation = useLocation();
+      const nav = useNavigate();
+      return (
+        <button type="button" onClick={() => nav(-1)}>
+          Test Browser Back
+        </button>
+      );
+    }
+
+    const fetchMock = vi.fn().mockImplementation(async (url) => {
+      if (url.startsWith('/api/rides/42')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ride: {
+              id: 42,
+              driver_id: 9,
+              origin_name: 'Cluj-Napoca',
+              destination_name: 'Sibiu',
+              departure_time: '2026-12-04T14:30:00.000Z',
+              estimated_arrival_time: '2026-12-04T17:15:00.000Z',
+              available_seats: 3,
+              declared_trip_cost: 152,
+              luggage_allowed: true,
+              pets_allowed: false,
+              smoking_allowed: false,
+              women_only: false,
+              status: 'active',
+            },
+            stops: SAMPLE_SEARCH_RIDE.stops,
+            segments: [
+              { from_stop_id: 101, to_stop_id: 102, distance_km: 32, occupied_seats: 0, free_seats: 3, price_lei: 7 },
+              { from_stop_id: 102, to_stop_id: 104, distance_km: 136, occupied_seats: 1, free_seats: 2, price_lei: 31 },
+            ],
+            driver: SAMPLE_SEARCH_RIDE.driver,
+            passengers: [],
+          }),
+        };
+      }
+      if (url.startsWith('/api/geocoding/search')) {
+        return { ok: true, status: 200, json: async () => ({}) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ rides: [SAMPLE_SEARCH_RIDE] }),
+      };
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/rides']}>
+        <ThemeProvider>
+          <AuthProvider fetchFn={fetchMock}>
+            <LocationObserver />
+            <Routes>
+              <Route path="/rides" element={<SearchResultsPage />} />
+              <Route path="/rides/:rideId" element={<RideDetailsPage />} />
+            </Routes>
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Ioana P.')).toBeInTheDocument();
+    });
+
+    // Change origin, destination, date, and radius, then execute search
+    const originInput = screen.getByLabelText(/Plecare \(Origine\)/i);
+    const destInput = screen.getByLabelText(/Destinație/i);
+    const dateInput = screen.getByLabelText(/Data plecării/i);
+
+    await user.clear(originInput);
+    await user.type(originInput, 'Turda');
+    await user.clear(destInput);
+    await user.type(destInput, 'Alba Iulia');
+    await user.type(dateInput, '2026-12-04');
+    await user.click(screen.getByRole('button', { name: '3 km' }));
+    await user.click(screen.getByRole('button', { name: /Caută curse/i }));
+
+    await waitFor(() => {
+      const params = new URLSearchParams(latestLocation?.search || '');
+      expect(params.get('originLabel')).toBe('Turda');
+      expect(params.get('destLabel')).toBe('Alba Iulia');
+      expect(params.get('date')).toBe('2026-12-04');
+      expect(params.get('radiusKm')).toBe('3');
+      expect(params.get('originLat')).toBe('46.5667');
+      expect(params.get('destLat')).toBe('46.0667');
+    });
+
+    // Navigate to RideDetailsPage
+    await user.click(screen.getByRole('link', { name: /Detalii & Rezervă/i }));
+    await waitFor(() => {
+      expect(latestLocation?.pathname).toBe('/rides/42');
+      expect(screen.getByRole('heading', { name: /Cronologie opriri/i })).toBeInTheDocument();
+    });
+
+    // Simulate browser Back -> SearchResultsPage restores Turda -> Alba Iulia, date & 3 km
+    await user.click(screen.getByRole('button', { name: 'Test Browser Back' }));
+    await waitFor(() => {
+      expect(latestLocation?.pathname).toBe('/rides');
+      expect(screen.getByLabelText(/Plecare \(Origine\)/i)).toHaveValue('Turda');
+    });
+    expect(screen.getByLabelText(/Destinație/i)).toHaveValue('Alba Iulia');
+    expect(screen.getByLabelText(/Data plecării/i)).toHaveValue('2026-12-04');
+    expect(screen.getByRole('button', { name: '3 km' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
