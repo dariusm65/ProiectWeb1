@@ -14,16 +14,51 @@ const NOTIFICATION_SELECT_SQL = `
          n.message,
          n.is_read,
          n.created_at,
-         CASE WHEN r.driver_id = n.user_id THEN b.id ELSE NULL END AS booking_id,
-         CASE WHEN r.driver_id = n.user_id THEN b.passenger_id ELSE NULL END AS passenger_id,
-         CASE WHEN r.driver_id = n.user_id THEN b.status ELSE NULL END AS booking_status
+         CASE
+           WHEN n.type = 'booking_requested' AND r.driver_id = n.user_id THEN b.id
+           WHEN n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm') AND b.passenger_id = n.user_id THEN b.id
+           ELSE NULL
+         END AS booking_id,
+         CASE
+           WHEN n.type = 'booking_requested' AND r.driver_id = n.user_id THEN b.passenger_id
+           WHEN n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm') AND b.passenger_id = n.user_id THEN b.passenger_id
+           ELSE NULL
+         END AS passenger_id,
+         CASE
+           WHEN n.type = 'booking_requested' AND r.driver_id = n.user_id THEN b.status
+           WHEN n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm') AND b.passenger_id = n.user_id THEN b.status
+           ELSE NULL
+         END AS booking_status,
+         CASE
+           WHEN n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm') AND b.passenger_id = n.user_id THEN b.reconfirm_deadline
+           ELSE NULL
+         END AS reconfirm_deadline,
+         CASE
+           WHEN n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm') AND b.passenger_id = n.user_id
+             THEN (ps.removed_at IS NOT NULL OR ds.removed_at IS NOT NULL)
+           ELSE FALSE
+         END AS stop_removed
   FROM notifications n
   LEFT JOIN bookings b
-    ON n.type = 'booking_requested'
-   AND n.idempotency_key REGEXP '^booking_requested:[0-9]+$'
-   AND b.id = CAST(SUBSTRING_INDEX(n.idempotency_key, ':', -1) AS UNSIGNED)
+    ON (
+         n.type = 'booking_requested'
+         AND n.idempotency_key REGEXP '^booking_requested:[0-9]+$'
+         AND b.id = CAST(SUBSTRING_INDEX(n.idempotency_key, ':', -1) AS UNSIGNED)
+       )
+    OR (
+         n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm')
+         AND n.idempotency_key REGEXP '^stop_edit_reconfirm:[0-9]+(:.*)?$'
+         AND b.id = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(n.idempotency_key, ':', 2), ':', -1) AS UNSIGNED)
+       )
   LEFT JOIN rides r
     ON r.id = b.ride_id
+   AND n.type = 'booking_requested'
+  LEFT JOIN ride_stops ps
+    ON ps.id = b.pickup_stop_id
+   AND n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm')
+  LEFT JOIN ride_stops ds
+    ON ds.id = b.dropoff_stop_id
+   AND n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm')
 `;
 
 function formatNotification(row) {
@@ -38,6 +73,8 @@ function formatNotification(row) {
     booking_id: row.booking_id != null ? Number(row.booking_id) : null,
     passenger_id: row.passenger_id != null ? Number(row.passenger_id) : null,
     booking_status: row.booking_status ?? null,
+    reconfirm_deadline: row.reconfirm_deadline ?? null,
+    stop_removed: Boolean(row.stop_removed),
   };
 }
 

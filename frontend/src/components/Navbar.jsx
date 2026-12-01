@@ -155,7 +155,7 @@ export function Navbar() {
             <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
               Acasă
             </NavLink>
-            <NavLink to="/rides" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+            <NavLink to="/rides" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
               Caută cursă
             </NavLink>
             <NavLink to="/publish" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>

@@ -864,6 +864,30 @@ Parallel read-only review (Security & RBAC Specialist, Performance/Query & Concu
 - `npm run build --prefix frontend`: succeeded cleanly (`DashboardPage-*.js` `36.97 kB` / `9.65 kB` gzip).
 - `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
 
+---
+
+## Session 2026-12-01 (Part 24) — Exact `/rides` Navbar Active State (`end`) & Inline `"Reconfirmă locul"` / `"Anulează gratuit"` Actions on Stop-Edit Reconfirmation Notifications
+
+### What was planned & built
+1. **Exact `/rides` active state in Navbar (`frontend/src/components/Navbar.jsx`):**
+   - Added the `end` prop on `<NavLink to="/rides" end>` so `"Caută cursă"` is highlighted only on `/rides` (including `/rides?...`) and no longer falsely highlighted on `/rides/:rideId` or `/rides/:rideId/chat`.
+2. **Read-only stop-edit reconfirmation enrichment (`backend/src/services/notificationService.js`, `backend/src/openapi.js`):**
+   - Extended `NOTIFICATION_SELECT_SQL` (`LEFT JOIN bookings b` + `LEFT JOIN ride_stops ps` + `LEFT JOIN ride_stops ds`) to enrich stop-edit reconfirmation notifications (`n.type IN ('stop_edit_reconfirm_required', 'stop_edit_reconfirm')`, matching `n.idempotency_key REGEXP '^stop_edit_reconfirm:[0-9]+(:.*)?$'`, gated by `b.passenger_id = n.user_id`) with `booking_id`, `passenger_id`, live `booking_status`, `reconfirm_deadline`, and boolean `stop_removed` (`ps.removed_at IS NOT NULL OR ds.removed_at IS NOT NULL`).
+   - Documented `reconfirm_deadline` and `stop_removed` on `Notification` in `backend/src/openapi.js`.
+3. **Inline `"Reconfirmă locul"` & `"Anulează gratuit"` actions (`frontend/src/pages/DashboardPage.jsx`):**
+   - When `booking_status === 'pending_reconfirmation'` (and not yet resolved locally), renders inline `"Reconfirmă locul"` (`POST /api/bookings/${bookingId}/reconfirm` + `PATCH /api/notifications/${notif.id}/read`, shown only when `!notif.stop_removed`) and `"Anulează gratuit"` (`POST /api/bookings/${bookingId}/cancel` + `PATCH /api/notifications/${notif.id}/read`), disabling buttons while submitting, updating local status on success, and clearing stale buttons with natural Romanian error messages on 4xx/409 errors.
+   - Renders clear Romanian status badges (`Loc reconfirmat`, `Rezervare anulată`, `Reconfirmare expirată`, `Cerere respinsă`) when `booking_status` is already resolved.
+4. **Added unit & integration tests (`backend/tests/communityModeration.test.js`, `frontend/tests/BookingsDashboardChatReviews.test.jsx`):**
+   - Added backend unit and live MySQL 8 integration tests verifying `reconfirm_deadline` and `stop_removed` enrichment across stop edits, reconfirmation, and free cancellation.
+   - Added frontend tests covering `<NavLink to="/rides" end>` on `/rides` vs `/rides/42` and `/rides/42/chat`, plus inline `"Reconfirmă locul"` / `"Anulează gratuit"`, `stop_removed` hiding, resolved badges, and `409` stale handling.
+
+### Verification
+- `npm test --prefix backend` (`--no-file-parallelism` against local MySQL 8): **13 test files passed, 176/176 tests passed** (`12/12` in `communityModeration.test.js`).
+- `npm test --prefix frontend`: **6 test files passed, 32/32 tests passed** (`8/8` in `BookingsDashboardChatReviews.test.jsx`).
+- `npm run build --prefix frontend`: succeeded cleanly (`DashboardPage-*.js` `39.72 kB` / `10.11 kB` gzip).
+- `python3 docs/agents/tools/ledger-lint.py`: passed (`✓ ledger ok`).
+
+
 
 
 

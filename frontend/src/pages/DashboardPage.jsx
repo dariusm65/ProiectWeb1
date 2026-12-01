@@ -66,7 +66,21 @@ function formatBookingStatusBadge(booking) {
   }
 }
 
-function formatNotificationBookingBadge(status) {
+function formatNotificationBookingBadge(status, isStopEditReconfirm = false) {
+  if (isStopEditReconfirm) {
+    switch (status) {
+      case 'confirmed':
+        return { label: 'Loc reconfirmat', className: 'badge badge-uni' };
+      case 'cancelled':
+        return { label: 'Rezervare anulată', className: 'badge badge-cancel' };
+      case 'expired':
+        return { label: 'Reconfirmare expirată', className: 'badge badge-cancel' };
+      case 'rejected':
+        return { label: 'Cerere respinsă', className: 'badge badge-cancel' };
+      default:
+        return null;
+    }
+  }
   switch (status) {
     case 'confirmed':
       return { label: 'Cerere acceptată', className: 'badge badge-uni' };
@@ -89,14 +103,23 @@ function formatNotificationBookingError(err, action) {
   if (code === 'BOOKING_NOT_PENDING' && (!rawMsg || /^Booking\b/i.test(rawMsg))) {
     return 'Această cerere de rezervare a fost deja procesată și nu mai este în așteptare.';
   }
+  if (code === 'BOOKING_NOT_PENDING_RECONFIRMATION' && (!rawMsg || /^Booking\b/i.test(rawMsg))) {
+    return 'Această rezervare nu mai așteaptă reconfirmare (a fost deja actualizată sau a expirat).';
+  }
+  if (code === 'BOOKING_NOT_CANCELLABLE' && (!rawMsg || /^Booking\b/i.test(rawMsg))) {
+    return 'Această rezervare nu mai poate fi anulată (a fost deja anulată sau a expirat).';
+  }
   if (code === 'NO_SEATS_AVAILABLE' && (!rawMsg || /^No free seats\b/i.test(rawMsg))) {
     return 'Nu mai sunt locuri libere disponibile pe segmentul solicitat.';
   }
   if (code === 'RIDE_NOT_ACTIVE' && (!rawMsg || /^Ride\b/i.test(rawMsg))) {
     return 'Această cursă nu mai este activă.';
   }
-  if (code === 'STOP_REMOVED' && (!rawMsg || /^Pickup or dropoff\b/i.test(rawMsg))) {
-    return 'Oprirea de urcare sau coborâre a fost eliminată.';
+  if (code === 'STOP_REMOVED' && (!rawMsg || /^(Pickup or dropoff|Your pickup or dropoff)\b/i.test(rawMsg))) {
+    return 'Oprirea de urcare sau coborâre a fost eliminată de șofer. Anulează rezervarea gratuit.';
+  }
+  if (code === 'DEPARTURE_IN_PAST' && (!rawMsg || /^Cannot\b/i.test(rawMsg))) {
+    return 'Ora plecării cursei a trecut deja.';
   }
   if (code === 'TRIP_COST_CAP_EXCEEDED' && (!rawMsg || /^(Booking|Trip cost)\b/i.test(rawMsg))) {
     return 'Acceptarea acestei cereri ar depăși plafonul costului declarat al cursei.';
@@ -107,12 +130,19 @@ function formatNotificationBookingError(err, action) {
   if (code === 'PASSENGER_SUSPENDED' && (!rawMsg || /^Passenger\b/i.test(rawMsg))) {
     return 'Contul pasagerului este suspendat.';
   }
-  return (
-    rawMsg ||
-    (action === 'accept'
-      ? 'Cererea de rezervare nu a putut fi acceptată.'
-      : 'Cererea de rezervare nu a putut fi respinsă.')
-  );
+  if (rawMsg) return rawMsg;
+  switch (action) {
+    case 'accept':
+      return 'Cererea de rezervare nu a putut fi acceptată.';
+    case 'reject':
+      return 'Cererea de rezervare nu a putut fi respinsă.';
+    case 'reconfirm':
+      return 'Rezervarea nu a putut fi reconfirmată.';
+    case 'cancel':
+      return 'Rezervarea nu a putut fi anulată.';
+    default:
+      return 'Acțiunea nu a putut fi finalizată.';
+  }
 }
 
 export function DashboardPage({ defaultTab = 'passenger' }) {
@@ -712,8 +742,12 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
     try {
       if (action === 'accept') {
         await bookingsApi.accept(bookingId, { fetchFn });
-      } else {
+      } else if (action === 'reject') {
         await bookingsApi.reject(bookingId, { fetchFn });
+      } else if (action === 'reconfirm') {
+        await bookingsApi.reconfirm(bookingId, { fetchFn });
+      } else if (action === 'cancel') {
+        await bookingsApi.cancel(bookingId, { fetchFn });
       }
 
       let readRes = null;
@@ -725,7 +759,21 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
         }
       }
 
-      const nextStatus = action === 'accept' ? 'confirmed' : 'rejected';
+      const nextStatus =
+        action === 'accept' || action === 'reconfirm'
+          ? 'confirmed'
+          : action === 'cancel'
+            ? 'cancelled'
+            : 'rejected';
+      const successText =
+        action === 'accept'
+          ? 'Cerere acceptată'
+          : action === 'reject'
+            ? 'Cerere respinsă'
+            : action === 'reconfirm'
+              ? 'Loc reconfirmat'
+              : 'Rezervare anulată gratuit';
+
       setNotifications((prev) =>
         prev.map((n) =>
           n.id === notif.id ? { ...n, is_read: true, booking_status: nextStatus } : n,
@@ -743,19 +791,30 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
           type: 'success',
           status: nextStatus,
           markedRead: true,
-          text: action === 'accept' ? 'Cerere acceptată' : 'Cerere respinsă',
+          text: successText,
         },
       }));
       emitNotificationsRefresh();
 
-      ridesApi
-        .listMine({ fetchFn })
-        .then((ridesRes) => {
-          if (Array.isArray(ridesRes?.rides)) {
-            setMyRides(ridesRes.rides);
-          }
-        })
-        .catch(() => {});
+      if (action === 'reconfirm' || action === 'cancel') {
+        bookingsApi
+          .listMine({ fetchFn })
+          .then((bookingsRes) => {
+            if (Array.isArray(bookingsRes?.bookings)) {
+              setMyBookings(bookingsRes.bookings);
+            }
+          })
+          .catch(() => {});
+      } else {
+        ridesApi
+          .listMine({ fetchFn })
+          .then((ridesRes) => {
+            if (Array.isArray(ridesRes?.rides)) {
+              setMyRides(ridesRes.rides);
+            }
+          })
+          .catch(() => {});
+      }
     } catch (err) {
       setNotifBookingOutcomeById((prev) => ({
         ...prev,
@@ -1608,15 +1667,26 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
               const apiBookingStatus =
                 notif.booking_status ?? notif.metadata?.booking_status ?? null;
               const isBookingRequest = notif.type === 'booking_requested' && bookingId != null;
+              const isStopEditReconfirm =
+                (notif.type === 'stop_edit_reconfirm_required' ||
+                  notif.type === 'stop_edit_reconfirm') &&
+                bookingId != null;
+              const stopRemoved = Boolean(notif.stop_removed || notif.metadata?.stop_removed);
+              const reconfirmDeadline =
+                notif.reconfirm_deadline ?? notif.metadata?.reconfirm_deadline ?? null;
               const localOutcome = notifBookingOutcomeById[notif.id] || null;
               const busyAction = notifBookingBusyById[notif.id] || null;
               const isNotifRead = Boolean(notif.is_read || localOutcome?.markedRead);
               const effectiveBookingStatus = isBookingRequest
                 ? (localOutcome?.status ?? (apiBookingStatus || 'pending'))
-                : null;
+                : isStopEditReconfirm
+                  ? (localOutcome?.status ?? (apiBookingStatus || 'pending_reconfirmation'))
+                  : null;
               const apiStatusBadge =
-                isBookingRequest && !localOutcome && effectiveBookingStatus !== 'pending'
-                  ? formatNotificationBookingBadge(effectiveBookingStatus)
+                !localOutcome &&
+                ((isBookingRequest && effectiveBookingStatus !== 'pending') ||
+                  (isStopEditReconfirm && effectiveBookingStatus !== 'pending_reconfirmation'))
+                  ? formatNotificationBookingBadge(effectiveBookingStatus, isStopEditReconfirm)
                   : null;
 
               return (
@@ -1681,6 +1751,41 @@ export function DashboardPage({ defaultTab = 'passenger' }) {
                           </button>
                         </>
                       )}
+                    </div>
+                  )}
+
+                  {isStopEditReconfirm && effectiveBookingStatus === 'pending_reconfirmation' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                      {reconfirmDeadline && (
+                        <span className="tabular" style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
+                          Termen limită reconfirmare: <strong>{formatBucharestDate(reconfirmDeadline)} {formatBucharestTime(reconfirmDeadline)}</strong>
+                        </span>
+                      )}
+                      {stopRemoved && (
+                        <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-error)' }}>
+                          Oprirea ta de urcare sau coborâre a fost eliminată de șofer. Te rugăm să anulezi rezervarea gratuit.
+                        </span>
+                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        {!stopRemoved && (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={Boolean(busyAction)}
+                            onClick={() => handleNotificationBookingDecision(notif, 'reconfirm')}
+                          >
+                            {busyAction === 'reconfirm' ? 'Se reconfirmă...' : 'Reconfirmă locul'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={Boolean(busyAction)}
+                          onClick={() => handleNotificationBookingDecision(notif, 'cancel')}
+                        >
+                          {busyAction === 'cancel' ? 'Se anulează...' : 'Anulează gratuit'}
+                        </button>
+                      </div>
                     </div>
                   )}
 

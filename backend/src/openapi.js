@@ -358,6 +358,8 @@ export const openapiSpec = {
             nullable: true,
             enum: ['pending', 'confirmed', 'rejected', 'cancelled', 'pending_reconfirmation', 'expired', null],
           },
+          reconfirm_deadline: { type: 'string', format: 'date-time', nullable: true },
+          stop_removed: { type: 'boolean' },
         },
       },
       Review: {

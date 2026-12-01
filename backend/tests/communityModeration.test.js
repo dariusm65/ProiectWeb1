@@ -270,6 +270,66 @@ describe('unit: Slice 5 pure domain and authorization helpers (D-008, D-011, D-0
     });
     expect(queries.some((q) => q.sql.includes('LEFT JOIN bookings b'))).toBe(true);
   });
+
+  it('listMyNotifications enriches stop_edit_reconfirm notifications with booking_id, booking_status, reconfirm_deadline, and stop_removed boolean', async () => {
+    const deadlineDate = new Date('2026-12-04T10:00:00Z');
+    const mockPool = {
+      query: async (sql) => {
+        if (sql.includes('SELECT DISTINCT r.id AS ride_id')) return [[]];
+        if (sql.includes('LEFT JOIN ride_stops ps')) {
+          return [[
+            {
+              id: 501,
+              user_id: 21,
+              type: 'stop_edit_reconfirm_required',
+              title: 'Modificare traseu/orar — reconfirmare necesară',
+              message: 'Șoferul a modificat opririle cursei.',
+              is_read: 0,
+              created_at: new Date('2026-12-01T11:00:00Z'),
+              booking_id: 701,
+              passenger_id: 21,
+              booking_status: 'pending_reconfirmation',
+              reconfirm_deadline: deadlineDate,
+              stop_removed: 1,
+            },
+            {
+              id: 502,
+              user_id: 21,
+              type: 'stop_edit_reconfirm',
+              title: 'Modificare traseu/orar — reconfirmare necesară',
+              message: 'Șoferul a modificat opririle cursei.',
+              is_read: 0,
+              created_at: new Date('2026-12-01T10:55:00Z'),
+              booking_id: 702,
+              passenger_id: 21,
+              booking_status: 'pending_reconfirmation',
+              reconfirm_deadline: deadlineDate,
+              stop_removed: 0,
+            },
+          ]];
+        }
+        return [[{ unread_count: 2 }]];
+      },
+    };
+
+    const res = await listMyNotifications(mockPool, { id: 21 }, { unreadOnly: false }, new Date('2026-12-01T11:05:00Z'));
+    expect(res.notifications[0]).toMatchObject({
+      id: 501,
+      booking_id: 701,
+      passenger_id: 21,
+      booking_status: 'pending_reconfirmation',
+      reconfirm_deadline: deadlineDate,
+      stop_removed: true,
+    });
+    expect(res.notifications[1]).toMatchObject({
+      id: 502,
+      booking_id: 702,
+      passenger_id: 21,
+      booking_status: 'pending_reconfirmation',
+      reconfirm_deadline: deadlineDate,
+      stop_removed: false,
+    });
+  });
 });
 
 function connOpts(database) {
@@ -1018,5 +1078,88 @@ describe.skipIf(!admin)('integration: ride chat, notifications, mutual ratings &
     const updatedN2 = updatedNotifs.body.notifications.find((n) => n.booking_id === b2.body.booking.id);
     expect(updatedN1.booking_status).toBe('confirmed');
     expect(updatedN2.booking_status).toBe('rejected');
+  });
+
+  it('GET /api/notifications enriches stop-edit reconfirmation notifications with booking_id, reconfirm_deadline, stop_removed, and live booking_status', async () => {
+    const driver = await createUser({ name: 'Driver Doru' });
+    const paxKeptStop = await createUser({ name: 'Pax Kept' });
+    const paxRemovedStop = await createUser({ name: 'Pax Removed' });
+    const { ride, stops } = await publishTestRide(driver, '2026-12-04');
+
+    // paxKeptStop books Cluj (stops[0]) -> Sibiu (stops[3])
+    const bKept = await request(app)
+      .post(`/api/rides/${ride.id}/bookings`)
+      .set(auth(paxKeptStop))
+      .send({ pickup_stop_id: stops[0].id, dropoff_stop_id: stops[3].id })
+      .expect(201);
+    await request(app).post(`/api/bookings/${bKept.body.booking.id}/accept`).set(auth(driver)).expect(200);
+
+    // paxRemovedStop books Turda (stops[1]) -> Sibiu (stops[3])
+    const bRemoved = await request(app)
+      .post(`/api/rides/${ride.id}/bookings`)
+      .set(auth(paxRemovedStop))
+      .send({ pickup_stop_id: stops[1].id, dropoff_stop_id: stops[3].id })
+      .expect(201);
+    await request(app).post(`/api/bookings/${bRemoved.body.booking.id}/accept`).set(auth(driver)).expect(200);
+
+    // Driver edits stops: soft-removes Turda (stops[1]) and renames Alba Iulia (stops[2])
+    const nextStops = [
+      {
+        id: stops[0].id,
+        city_name: stops[0].city_name,
+        location_name: stops[0].location_name,
+        latitude: stops[0].latitude,
+        longitude: stops[0].longitude,
+        distance_from_origin_km: stops[0].distance_from_origin_km,
+        estimated_arrival_time: stops[0].estimated_arrival_time,
+      },
+      {
+        id: stops[2].id,
+        city_name: stops[2].city_name,
+        location_name: 'Autogara Alba Iulia',
+        latitude: stops[2].latitude,
+        longitude: stops[2].longitude,
+        distance_from_origin_km: stops[2].distance_from_origin_km,
+        estimated_arrival_time: stops[2].estimated_arrival_time,
+      },
+      {
+        id: stops[3].id,
+        city_name: stops[3].city_name,
+        location_name: stops[3].location_name,
+        latitude: stops[3].latitude,
+        longitude: stops[3].longitude,
+        distance_from_origin_km: stops[3].distance_from_origin_km,
+        estimated_arrival_time: stops[3].estimated_arrival_time,
+      },
+    ];
+    await request(app)
+      .patch(`/api/rides/${ride.id}/stops`)
+      .set(auth(driver))
+      .send({ stops: nextStops })
+      .expect(200);
+
+    const keptNotifs = await request(app).get('/api/notifications').set(auth(paxKeptStop)).expect(200);
+    const nKept = keptNotifs.body.notifications.find((n) => n.booking_id === bKept.body.booking.id);
+    expect(nKept).toBeDefined();
+    expect(nKept.booking_status).toBe('pending_reconfirmation');
+    expect(nKept.reconfirm_deadline).toBeTruthy();
+    expect(nKept.stop_removed).toBe(false);
+
+    const removedNotifs = await request(app).get('/api/notifications').set(auth(paxRemovedStop)).expect(200);
+    const nRemoved = removedNotifs.body.notifications.find((n) => n.booking_id === bRemoved.body.booking.id);
+    expect(nRemoved).toBeDefined();
+    expect(nRemoved.booking_status).toBe('pending_reconfirmation');
+    expect(nRemoved.reconfirm_deadline).toBeTruthy();
+    expect(nRemoved.stop_removed).toBe(true);
+
+    // paxKeptStop reconfirms; paxRemovedStop cancels free of charge
+    await request(app).post(`/api/bookings/${bKept.body.booking.id}/reconfirm`).set(auth(paxKeptStop)).expect(200);
+    await request(app).post(`/api/bookings/${bRemoved.body.booking.id}/cancel`).set(auth(paxRemovedStop)).expect(200);
+
+    const afterKept = await request(app).get('/api/notifications').set(auth(paxKeptStop)).expect(200);
+    expect(afterKept.body.notifications.find((n) => n.booking_id === bKept.body.booking.id).booking_status).toBe('confirmed');
+
+    const afterRemoved = await request(app).get('/api/notifications').set(auth(paxRemovedStop)).expect(200);
+    expect(afterRemoved.body.notifications.find((n) => n.booking_id === bRemoved.body.booking.id).booking_status).toBe('cancelled');
   });
 });

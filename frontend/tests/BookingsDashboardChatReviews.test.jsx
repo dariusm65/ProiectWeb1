@@ -1013,4 +1013,222 @@ describe('Bookings, Passenger & Driver Dashboard, Ride Chat, Notifications & Mut
     expect(screen.queryByRole('button', { name: 'Respinge' })).toBeNull();
     expect(screen.getAllByRole('link', { name: 'Vezi profilul' })).toHaveLength(4);
   });
+
+  it('highlights "Caută cursă" in Navbar only on /rides (end prop) and not on /rides/:rideId or /rides/:rideId/chat', () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ notifications: [], unread_count: 0 }),
+    });
+
+    const { unmount: unmountSearch } = render(
+      <MemoryRouter initialEntries={['/rides?originLabel=Sibiu']}>
+        <ThemeProvider>
+          <AuthProvider fetchFn={fetchMock}>
+            <Navbar />
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Caută cursă' })).toHaveClass('active');
+    unmountSearch();
+
+    const { unmount: unmountDetails } = render(
+      <MemoryRouter initialEntries={['/rides/42']}>
+        <ThemeProvider>
+          <AuthProvider fetchFn={fetchMock}>
+            <Navbar />
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Caută cursă' })).not.toHaveClass('active');
+    unmountDetails();
+
+    const { unmount: unmountChat } = render(
+      <MemoryRouter initialEntries={['/rides/42/chat']}>
+        <ThemeProvider>
+          <AuthProvider fetchFn={fetchMock}>
+            <Navbar />
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Caută cursă' })).not.toHaveClass('active');
+    unmountChat();
+  });
+
+  it('renders inline "Reconfirmă locul" and "Anulează gratuit" on stop_edit_reconfirm notifications, hides reconfirm when stop_removed, and handles resolved/409 states', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, 'pax-jwt');
+
+    const mockNotifs = [
+      {
+        id: 601,
+        user_id: 21,
+        type: 'stop_edit_reconfirm_required',
+        title: 'Modificare traseu/orar — reconfirmare necesară',
+        message: 'Șoferul a modificat opririle cursei Cluj-Napoca → Sibiu.',
+        is_read: false,
+        created_at: '2026-12-01T10:00:00.000Z',
+        booking_id: 951,
+        passenger_id: 21,
+        booking_status: 'pending_reconfirmation',
+        reconfirm_deadline: '2026-12-04T10:00:00.000Z',
+        stop_removed: false,
+      },
+      {
+        id: 602,
+        user_id: 21,
+        type: 'stop_edit_reconfirm',
+        title: 'Modificare traseu/orar — reconfirmare necesară',
+        message: 'Oprirea intermediară din Turda a fost eliminată.',
+        is_read: false,
+        created_at: '2026-12-01T09:55:00.000Z',
+        booking_id: 952,
+        passenger_id: 21,
+        booking_status: 'pending_reconfirmation',
+        reconfirm_deadline: '2026-12-04T10:00:00.000Z',
+        stop_removed: true,
+      },
+      {
+        id: 603,
+        user_id: 21,
+        type: 'stop_edit_reconfirm',
+        title: 'Modificare traseu/orar — reconfirmare necesară',
+        message: 'Termenul de reconfirmare a expirat între timp.',
+        is_read: false,
+        created_at: '2026-12-01T09:50:00.000Z',
+        booking_id: 953,
+        passenger_id: 21,
+        booking_status: 'pending_reconfirmation',
+        reconfirm_deadline: '2026-12-04T10:00:00.000Z',
+        stop_removed: false,
+      },
+      {
+        id: 604,
+        user_id: 21,
+        type: 'stop_edit_reconfirm_required',
+        title: 'Modificare traseu/orar — reconfirmare necesară',
+        message: 'Rezervare expirată anterior.',
+        is_read: true,
+        created_at: '2026-12-01T09:40:00.000Z',
+        booking_id: 954,
+        passenger_id: 21,
+        booking_status: 'expired',
+        reconfirm_deadline: null,
+        stop_removed: false,
+      },
+    ];
+
+    const fetchMock = vi.fn().mockImplementation(async (url, init = {}) => {
+      if (url === '/api/auth/me') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            user: {
+              id: 21,
+              email: 'paula@stud.ubbcluj.ro',
+              full_name: 'Paula Pasager',
+              gender: 'female',
+              has_university_badge: true,
+              role: 'user',
+            },
+          }),
+        };
+      }
+      if (url === '/api/bookings/me') {
+        return { ok: true, status: 200, json: async () => ({ bookings: [] }) };
+      }
+      if (url === '/api/rides/me') {
+        return { ok: true, status: 200, json: async () => ({ rides: [] }) };
+      }
+      if (url === '/api/recurring-rides/me') {
+        return { ok: true, status: 200, json: async () => ({ rules: [] }) };
+      }
+      if (url.startsWith('/api/notifications') && (!init.method || init.method === 'GET')) {
+        return { ok: true, status: 200, json: async () => ({ notifications: mockNotifs, unread_count: 3 }) };
+      }
+      if (url === '/api/bookings/951/reconfirm' && init.method === 'POST') {
+        return { ok: true, status: 200, json: async () => ({ booking: { id: 951, status: 'confirmed' } }) };
+      }
+      if (url === '/api/notifications/601/read' && init.method === 'PATCH') {
+        return { ok: true, status: 200, json: async () => ({ notification: { ...mockNotifs[0], is_read: true }, unread_count: 2 }) };
+      }
+      if (url === '/api/bookings/952/cancel' && init.method === 'POST') {
+        return { ok: true, status: 200, json: async () => ({ booking: { id: 952, status: 'cancelled' }, infraction_recorded: false }) };
+      }
+      if (url === '/api/notifications/602/read' && init.method === 'PATCH') {
+        return { ok: true, status: 200, json: async () => ({ notification: { ...mockNotifs[1], is_read: true }, unread_count: 1 }) };
+      }
+      if (url === '/api/bookings/953/reconfirm' && init.method === 'POST') {
+        return {
+          ok: false,
+          status: 409,
+          json: async () => ({
+            error: 'BOOKING_NOT_PENDING_RECONFIRMATION',
+            message: 'Booking cannot be reconfirmed (current status: expired)',
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <ThemeProvider>
+          <AuthProvider fetchFn={fetchMock}>
+            <Routes>
+              <Route path="/notifications" element={<DashboardPage defaultTab="notifications" />} />
+            </Routes>
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Șoferul a modificat opririle cursei Cluj-Napoca → Sibiu/i)).toBeInTheDocument();
+    });
+
+    // Resolved notification #604 renders "Reconfirmare expirată" badge; #602 has stop_removed=true so only 2 "Reconfirmă locul" buttons render (#601 and #603) and 3 "Anulează gratuit" buttons render (#601, #602, #603)
+    expect(screen.getByText('Reconfirmare expirată')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Reconfirmă locul' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Anulează gratuit' })).toHaveLength(3);
+
+    // 1. Reconfirm #601 (booking 951)
+    await user.click(screen.getAllByRole('button', { name: 'Reconfirmă locul' })[0]);
+    await waitFor(() => {
+      expect(screen.getByText('Loc reconfirmat')).toBeInTheDocument();
+    });
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => u === '/api/bookings/951/reconfirm' && i?.method === 'POST'),
+    ).toBe(true);
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => u === '/api/notifications/601/read' && i?.method === 'PATCH'),
+    ).toBe(true);
+
+    // 2. Cancel free of charge on #602 (booking 952, stop_removed=true)
+    await user.click(screen.getAllByRole('button', { name: 'Anulează gratuit' })[0]);
+    await waitFor(() => {
+      expect(screen.getByText('Rezervare anulată gratuit')).toBeInTheDocument();
+    });
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => u === '/api/bookings/952/cancel' && i?.method === 'POST'),
+    ).toBe(true);
+    expect(
+      fetchMock.mock.calls.some(([u, i]) => u === '/api/notifications/602/read' && i?.method === 'PATCH'),
+    ).toBe(true);
+
+    // 3. Stale 409 on #603 (booking 953) shows Romanian error and clears remaining buttons
+    await user.click(screen.getByRole('button', { name: 'Reconfirmă locul' }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Această rezervare nu mai așteaptă reconfirmare/i),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Reconfirmă locul' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Anulează gratuit' })).toBeNull();
+    expect(container.textContent).not.toMatch(INTERNAL_ID_REGEX);
+  });
 });
