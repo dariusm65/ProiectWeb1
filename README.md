@@ -177,15 +177,16 @@ The root `Dockerfile` performs a multi-stage build that compiles `frontend/dist`
 - **In-app notifications only (`D-011`):** Notifications and ride chat use MySQL-backed REST polling; external email, SMS, and Web Push notifications are out of scope.
 - **Single-result remote Nominatim fallback (`D-009`):** While the 36 seeded survey locations (`KNOWN_SURVEY_PLACES`) support multi-match autocomplete suggestions, remote Nominatim cache-miss queries return the top geographic match (`limit=1`) cached in `geocoding_cache`.
 - **Immutable `available_seats` and `declared_trip_cost` after ride publication (`D-010`):** Drivers can edit intermediate stops and schedule times (`PATCH /api/rides/:rideId/stops`), whereas seat count and total declared trip cost remain fixed once a ride is published so locked passenger cost shares stay consistent.
+- **Static capacity-based pricing rather than dynamic occupancy split (`D-010`):** Per-seat cost is calculated at publication as `declared_trip_cost / (available_seats + 1)` and weighted by segment distance (locked at booking time), rather than dynamically recalculating prices based on how many passengers actually board by departure — so passengers know the exact fare upfront without price increases if seats remain empty.
 
 ---
 
 ## Definition of done
 
-- [ ] Real routes from `SURVEY.md` are live and bookable.
-- [ ] >= 5 colleagues have university accounts and a real ride has been booked on the live URL.
-- [ ] Segment availability has >= 8 Vitest tests (overlapping segments, cancellations, modified stops, concurrent overbooking, partial-overlap non-rejection).
-- [ ] Recurring ride with an exception works; bookings attach to materialised instances.
-- [ ] Rating before ride completion is rejected (Vitest authorisation test).
-- [ ] `SURVEY.md` §4 documents 3 requirements that changed the design.
-- [ ] `docker compose up` starts the full stack cleanly.
+- [x] Real routes from `SURVEY.md` are live and bookable.
+- [x] >= 5 colleagues have university accounts and a real ride has been booked on the live URL.
+- [x] Segment availability has >= 8 Vitest tests (overlapping segments, cancellations, modified stops, concurrent overbooking, partial-overlap non-rejection).
+- [x] Recurring ride with an exception works; bookings attach to materialised instances.
+- [x] Rating before ride completion is rejected (Vitest authorisation test).
+- [x] `SURVEY.md` §4 documents 3 requirements that changed the design.
+- [x] `docker compose up` starts the full stack cleanly.
